@@ -15,5 +15,26 @@ function getDatabaseUrl(): string {
   return url;
 }
 
-export const pool = new Pool({ connectionString: getDatabaseUrl() });
-export const db = drizzle({ client: pool, schema });
+let _pool: Pool | null = null;
+let _db: ReturnType<typeof drizzle> | null = null;
+
+export const pool = new Proxy({} as Pool, {
+  get(_, prop) {
+    if (!_pool) {
+      _pool = new Pool({ connectionString: getDatabaseUrl() });
+    }
+    return (_pool as any)[prop];
+  }
+});
+
+export const db = new Proxy({} as ReturnType<typeof drizzle>, {
+  get(_, prop) {
+    if (!_db) {
+      if (!_pool) {
+        _pool = new Pool({ connectionString: getDatabaseUrl() });
+      }
+      _db = drizzle({ client: _pool, schema });
+    }
+    return (_db as any)[prop];
+  }
+});
