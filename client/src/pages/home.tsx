@@ -1,19 +1,21 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { Link } from "wouter";
+import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { GroupsSidebar } from "@/components/groups-sidebar";
-import { MainFeed } from "@/components/main-feed";
-import { RightPanel } from "@/components/right-panel";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
+import { Search, Users } from "lucide-react";
+import type { PriceGroup } from "@shared/schema";
 
 export default function Home() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Initialize default groups
   const initGroupsMutation = useMutation({
     mutationFn: async () => {
       await apiRequest("POST", "/api/admin/init-groups");
@@ -34,8 +36,7 @@ export default function Home() {
     },
   });
 
-  // Fetch price groups
-  const { data: groups = [], isLoading: groupsLoading } = useQuery<any[]>({
+  const { data: groups = [], isLoading: groupsLoading } = useQuery<PriceGroup[]>({
     queryKey: ["/api/groups"],
     retry: false,
   });
@@ -67,59 +68,109 @@ export default function Home() {
     );
   }
 
+  const filteredGroups = groups.filter((group) =>
+    group.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
-    <div className="min-h-screen flex flex-col" data-testid="page-home">
-      {/* Header */}
-      <header className="bg-card border-b border-border px-6 py-4" data-testid="header-main">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <h1 className="text-2xl font-bold text-primary" data-testid="text-logo">EditRaw</h1>
-            <span className="text-sm text-muted-foreground">Connect. Create. Collaborate.</span>
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <button className="p-2 text-muted-foreground hover:text-foreground transition-colors relative" data-testid="button-notifications">
-              <i className="fas fa-bell text-lg"></i>
-              <span className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                3
-              </span>
-            </button>
-            
-            <div className="flex items-center space-x-3">
-              <div className="relative">
-                <img 
-                  src={(user as any).profileImageUrl || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40&h=40&fit=crop&crop=face"} 
-                  alt="User Avatar" 
-                  className="w-10 h-10 rounded-full"
-                  data-testid="img-avatar"
-                />
-                <div className="online-indicator"></div>
-              </div>
-              <div className="hidden md:block">
-                <p className="font-medium" data-testid="text-username">
-                  {(user as any).firstName} {(user as any).lastName}
-                </p>
-                <p className="text-sm text-muted-foreground capitalize" data-testid="text-role">
-                  {(user as any).role}
-                </p>
-              </div>
-              <button 
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => window.location.href = "/api/logout"}
-                data-testid="button-logout"
-              >
-                <i className="fas fa-chevron-down"></i>
-              </button>
-            </div>
+    <div className="min-h-screen bg-background" data-testid="page-home">
+      <div className="container mx-auto px-4 py-6 max-w-6xl">
+        {/* Search Bar */}
+        <div className="mb-6">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search for groups or editors..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-10 h-12"
+              data-testid="input-search"
+            />
           </div>
         </div>
-      </header>
 
-      {/* Main Content */}
-      <div className="flex-1 flex overflow-hidden">
-        <GroupsSidebar groups={groups} userRole={(user as any).role} />
-        <MainFeed userRole={(user as any).role} />
-        <RightPanel userRole={(user as any).role} />
+        {/* Groups Grid */}
+        <div>
+          <h2 className="text-2xl font-bold mb-4" data-testid="heading-groups">
+            Price Groups
+          </h2>
+
+          {groupsLoading ? (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map((i) => (
+                <Card key={i}>
+                  <CardContent className="p-6">
+                    <div className="animate-pulse space-y-3">
+                      <div className="h-12 w-12 bg-muted rounded-full"></div>
+                      <div className="h-4 bg-muted rounded w-3/4"></div>
+                      <div className="h-3 bg-muted rounded w-full"></div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : filteredGroups.length === 0 ? (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <p className="text-muted-foreground" data-testid="text-no-groups">
+                  No groups found
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3" data-testid="grid-groups">
+              {filteredGroups.map((group) => {
+                const colorMap: Record<string, { bg: string; text: string }> = {
+                  green: { bg: "bg-green-100 dark:bg-green-900/20", text: "text-green-600 dark:text-green-400" },
+                  blue: { bg: "bg-blue-100 dark:bg-blue-900/20", text: "text-blue-600 dark:text-blue-400" },
+                  purple: { bg: "bg-purple-100 dark:bg-purple-900/20", text: "text-purple-600 dark:text-purple-400" },
+                  amber: { bg: "bg-amber-100 dark:bg-amber-900/20", text: "text-amber-600 dark:text-amber-400" },
+                };
+                const colors = colorMap[group.color] || { bg: "bg-gray-100 dark:bg-gray-900/20", text: "text-gray-600 dark:text-gray-400" };
+
+                return (
+                <Link key={group.id} href={`/groups/${group.id}`} data-testid={`link-group-${group.id}`}>
+                  <Card
+                    className="cursor-pointer hover:shadow-lg transition-shadow h-full"
+                    data-testid={`card-group-${group.id}`}
+                  >
+                    <CardContent className="p-6">
+                      <div className="flex items-start gap-4">
+                        <div
+                          className={`w-12 h-12 rounded-full flex items-center justify-center ${colors.bg}`}
+                        >
+                          {group.logoUrl ? (
+                            <img
+                              src={group.logoUrl}
+                              alt={group.name}
+                              className="w-12 h-12 rounded-full object-cover"
+                            />
+                          ) : (
+                            <Users className={`w-6 h-6 ${colors.text}`} />
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <h3 className="font-semibold text-lg mb-1" data-testid={`text-group-name-${group.id}`}>
+                            {group.name}
+                          </h3>
+                          <p className="text-sm text-muted-foreground mb-2" data-testid={`text-group-description-${group.id}`}>
+                            {group.description}
+                          </p>
+                          <p className="text-xs text-primary font-medium" data-testid={`text-group-budget-${group.id}`}>
+                            ${group.minBudget}
+                            {group.maxBudget ? ` - $${group.maxBudget}` : "+"}
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              );
+              })}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

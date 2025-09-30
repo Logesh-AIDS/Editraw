@@ -4,6 +4,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
+import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -70,6 +71,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching groups:", error);
       res.status(500).json({ message: "Failed to fetch groups" });
+    }
+  });
+
+  app.get('/api/groups/:groupId', async (req, res) => {
+    try {
+      const { groupId } = req.params;
+      const group = await storage.getPriceGroup(groupId);
+      if (!group) {
+        return res.status(404).json({ message: "Group not found" });
+      }
+      res.json(group);
+    } catch (error) {
+      console.error("Error fetching group:", error);
+      res.status(500).json({ message: "Failed to fetch group" });
+    }
+  });
+
+  app.patch('/api/groups/:groupId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { groupId } = req.params;
+      
+      // Get user to check if they are admin
+      const user = await storage.getUser(userId);
+      if (!user || user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can update groups" });
+      }
+      
+      // Validate request body
+      const updateSchema = z.object({
+        description: z.string().max(500).optional(),
+        logoUrl: z.string().url().optional(),
+      });
+      
+      const validated = updateSchema.parse(req.body);
+      
+      // Update the group
+      const updated = await storage.updatePriceGroup(groupId, validated);
+      
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
+      console.error("Error updating group:", error);
+      res.status(500).json({ message: "Failed to update group" });
     }
   });
 

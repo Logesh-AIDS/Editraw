@@ -1,70 +1,191 @@
-import { useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect, useRef } from "react";
+import { useParams, Link } from "wouter";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
-import { MainFeed } from "@/components/main-feed";
-import { GroupsSidebar } from "@/components/groups-sidebar";
-import { RightPanel } from "@/components/right-panel";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowLeft, Info, Send, Users } from "lucide-react";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import type { PriceGroup, Message, User } from "@shared/schema";
 
 export default function Groups() {
   const params = useParams();
   const { user } = useAuth();
   const groupId = params.groupId;
+  const [messageText, setMessageText] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { data: groups = [] } = useQuery<any[]>({
-    queryKey: ["/api/groups"],
-    retry: false,
-  });
-
-  const { data: group } = useQuery({
+  const { data: group } = useQuery<PriceGroup>({
     queryKey: ["/api/groups", groupId],
     enabled: !!groupId,
     retry: false,
   });
 
-  if (!user) {
-    return <div>Loading...</div>;
+  const { data: messages = [] } = useQuery<Message[]>({
+    queryKey: ["/api/groups", groupId, "messages"],
+    enabled: !!groupId,
+    retry: false,
+  });
+
+  const sendMessageMutation = useMutation({
+    mutationFn: async (content: string) => {
+      await apiRequest("POST", `/api/groups/${groupId}/messages`, {
+        content,
+        messageType: "text",
+        isAnonymous: false,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "messages"] });
+      setMessageText("");
+    },
+  });
+
+  useEffect(() => {
+    const handleWebSocketMessage = (event: CustomEvent) => {
+      const message = event.detail;
+      if (message.groupId === groupId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "messages"] });
+      }
+    };
+
+    window.addEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    return () => {
+      window.removeEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    };
+  }, [groupId]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleSendMessage = () => {
+    if (messageText.trim()) {
+      sendMessageMutation.mutate(messageText);
+    }
+  };
+
+  if (!user || !group) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen flex flex-col" data-testid="page-groups">
+    <div className="flex flex-col h-screen" data-testid="page-group-chat">
       {/* Header */}
-      <header className="bg-card border-b border-border px-6 py-4">
+      <header className="bg-card border-b border-border px-4 py-3" data-testid="header-group">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <h1 className="text-2xl font-bold text-primary">EditRaw</h1>
-            <span className="text-sm text-muted-foreground">Connect. Create. Collaborate.</span>
-          </div>
-          
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-3">
-              <div className="relative">
-                <img 
-                  src={(user as any).profileImageUrl || "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=40&h=40&fit=crop&crop=face"} 
-                  alt="User Avatar" 
-                  className="w-10 h-10 rounded-full"
-                />
-                <div className="online-indicator"></div>
+          <div className="flex items-center gap-3">
+            <Link href="/" data-testid="link-back-home">
+              <Button variant="ghost" size="icon" data-testid="button-back">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            
+            <Link href={`/groups/${groupId}/info`} data-testid="link-group-info">
+              <div className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity" data-testid="button-group-info">
+                <Avatar className="w-10 h-10">
+                  {group.logoUrl ? (
+                    <AvatarImage src={group.logoUrl} alt={group.name} />
+                  ) : (
+                    <AvatarFallback>
+                      <Users className="w-5 h-5" />
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+                <div>
+                  <h2 className="font-semibold" data-testid="text-group-name">
+                    {group.name}
+                  </h2>
+                  <p className="text-xs text-muted-foreground" data-testid="text-group-budget">
+                    ${group.minBudget}{group.maxBudget ? ` - $${group.maxBudget}` : "+"}
+                  </p>
+                </div>
               </div>
-              <div className="hidden md:block">
-                <p className="font-medium">{(user as any).firstName} {(user as any).lastName}</p>
-                <p className="text-sm text-muted-foreground capitalize">{(user as any).role}</p>
-              </div>
-              <button 
-                className="text-muted-foreground hover:text-foreground"
-                onClick={() => window.location.href = "/api/logout"}
-              >
-                <i className="fas fa-chevron-down"></i>
-              </button>
-            </div>
+            </Link>
           </div>
+
+          <Link href={`/groups/${groupId}/info`} data-testid="link-info-icon">
+            <Button variant="ghost" size="icon" data-testid="button-info-icon">
+              <Info className="w-5 h-5" />
+            </Button>
+          </Link>
         </div>
       </header>
 
-      {/* Main Content */}
-      <div className="flex-1 flex overflow-hidden">
-        <GroupsSidebar groups={groups} userRole={(user as any).role} activeGroupId={groupId} />
-        <MainFeed userRole={(user as any).role} groupId={groupId} />
-        <RightPanel userRole={(user as any).role} groupId={groupId} />
+      {/* Messages Area */}
+      <ScrollArea className="flex-1 px-4">
+        <div className="py-4 space-y-4">
+          {messages.length === 0 ? (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground" data-testid="text-no-messages">
+                No messages yet. Start the conversation!
+              </p>
+            </div>
+          ) : (
+            messages.map((message) => {
+              const isOwnMessage = message.senderId === (user as User).id;
+              return (
+                <div
+                  key={message.id}
+                  className={`flex ${isOwnMessage ? "justify-end" : "justify-start"}`}
+                  data-testid={`message-${message.id}`}
+                >
+                  <div
+                    className={`max-w-[70%] rounded-lg px-4 py-2 ${
+                      isOwnMessage
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted"
+                    }`}
+                  >
+                    {!isOwnMessage && (
+                      <p className="text-xs font-medium mb-1" data-testid={`message-sender-${message.id}`}>
+                        User {message.senderId.slice(0, 8)}
+                      </p>
+                    )}
+                    <p className="text-sm" data-testid={`message-content-${message.id}`}>
+                      {message.content}
+                    </p>
+                    <p className="text-xs opacity-70 mt-1" data-testid={`message-time-${message.id}`}>
+                      {new Date(message.createdAt!).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                </div>
+              );
+            })
+          )}
+          <div ref={messagesEndRef} />
+        </div>
+      </ScrollArea>
+
+      {/* Message Input */}
+      <div className="border-t border-border p-4 bg-card" data-testid="footer-message-input">
+        <div className="flex gap-2">
+          <Input
+            type="text"
+            placeholder="Type a message..."
+            value={messageText}
+            onChange={(e) => setMessageText(e.target.value)}
+            onKeyPress={(e) => e.key === "Enter" && handleSendMessage()}
+            className="flex-1"
+            data-testid="input-message"
+          />
+          <Button
+            onClick={handleSendMessage}
+            disabled={!messageText.trim() || sendMessageMutation.isPending}
+            data-testid="button-send"
+          >
+            <Send className="w-5 h-5" />
+          </Button>
+        </div>
       </div>
     </div>
   );

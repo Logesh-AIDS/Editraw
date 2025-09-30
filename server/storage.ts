@@ -41,6 +41,7 @@ export interface IStorage {
   getAllPriceGroups(): Promise<PriceGroup[]>;
   getPriceGroup(id: string): Promise<PriceGroup | undefined>;
   createPriceGroup(group: InsertPriceGroup): Promise<PriceGroup>;
+  updatePriceGroup(id: string, updates: Partial<InsertPriceGroup>): Promise<PriceGroup>;
   
   // Group membership operations
   getUserGroupMemberships(userId: string): Promise<GroupMembership[]>;
@@ -137,6 +138,15 @@ export class DatabaseStorage implements IStorage {
       .values(group)
       .returning();
     return created;
+  }
+
+  async updatePriceGroup(id: string, updates: Partial<InsertPriceGroup>): Promise<PriceGroup> {
+    const [updated] = await db
+      .update(priceGroups)
+      .set(updates)
+      .where(eq(priceGroups.id, id))
+      .returning();
+    return updated;
   }
 
   // Group membership operations

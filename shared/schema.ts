@@ -68,6 +68,7 @@ export const priceGroups = pgTable("price_groups", {
   description: text("description"),
   color: varchar("color").notNull(),
   icon: varchar("icon").notNull(),
+  logoUrl: varchar("logo_url"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
