@@ -1,0 +1,315 @@
+import { sql } from 'drizzle-orm';
+import { relations } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  decimal,
+  boolean,
+  integer,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// Enums
+export const userRoleEnum = pgEnum('user_role', ['client', 'editor', 'admin']);
+export const projectStatusEnum = pgEnum('project_status', ['active', 'assigned', 'completed', 'cancelled']);
+export const bidStatusEnum = pgEnum('bid_status', ['pending', 'accepted', 'rejected']);
+export const escrowStatusEnum = pgEnum('escrow_status', ['pending', 'deposited', 'released', 'refunded']);
+
+// Users table (required for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: userRoleEnum("role").notNull().default('client'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Editor profiles
+export const editorProfiles = pgTable("editor_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  title: varchar("title"),
+  bio: text("bio"),
+  specialties: text("specialties").array(),
+  portfolioUrls: text("portfolio_urls").array(),
+  rating: decimal("rating", { precision: 3, scale: 2 }).default('0'),
+  totalProjects: integer("total_projects").default(0),
+  completionRate: decimal("completion_rate", { precision: 5, scale: 2 }).default('0'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Price category groups
+export const priceGroups = pgTable("price_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  minBudget: decimal("min_budget", { precision: 10, scale: 2 }).notNull(),
+  maxBudget: decimal("max_budget", { precision: 10, scale: 2 }),
+  description: text("description"),
+  color: varchar("color").notNull(),
+  icon: varchar("icon").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Group memberships
+export const groupMemberships = pgTable("group_memberships", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  groupId: varchar("group_id").notNull().references(() => priceGroups.id),
+  joinedAt: timestamp("joined_at").defaultNow(),
+});
+
+// Projects
+export const projects = pgTable("projects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().references(() => users.id),
+  groupId: varchar("group_id").notNull().references(() => priceGroups.id),
+  title: varchar("title").notNull(),
+  description: text("description").notNull(),
+  budget: decimal("budget", { precision: 10, scale: 2 }).notNull(),
+  deadline: timestamp("deadline").notNull(),
+  requirements: text("requirements").array(),
+  tags: text("tags").array(),
+  status: projectStatusEnum("status").notNull().default('active'),
+  assignedEditorId: varchar("assigned_editor_id").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Bids
+export const bids = pgTable("bids", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id),
+  editorId: varchar("editor_id").notNull().references(() => users.id),
+  shroudId: varchar("shroud_id").notNull(), // Anonymous identifier
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  deliveryTime: integer("delivery_time").notNull(), // in days
+  pitch: text("pitch").notNull(),
+  status: bidStatusEnum("status").notNull().default('pending'),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Messages
+export const messages = pgTable("messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  groupId: varchar("group_id").notNull().references(() => priceGroups.id),
+  senderId: varchar("sender_id").notNull().references(() => users.id),
+  content: text("content").notNull(),
+  messageType: varchar("message_type").notNull().default('text'), // text, project, bid
+  relatedProjectId: varchar("related_project_id").references(() => projects.id),
+  isAnonymous: boolean("is_anonymous").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Escrow payments
+export const escrowPayments = pgTable("escrow_payments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  projectId: varchar("project_id").notNull().references(() => projects.id),
+  clientId: varchar("client_id").notNull().references(() => users.id),
+  editorId: varchar("editor_id").notNull().references(() => users.id),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  platformFee: decimal("platform_fee", { precision: 10, scale: 2 }).notNull(),
+  status: escrowStatusEnum("status").notNull().default('pending'),
+  depositedAt: timestamp("deposited_at"),
+  releasedAt: timestamp("released_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ one, many }) => ({
+  editorProfile: one(editorProfiles, {
+    fields: [users.id],
+    references: [editorProfiles.userId],
+  }),
+  groupMemberships: many(groupMemberships),
+  projects: many(projects, { relationName: "clientProjects" }),
+  assignedProjects: many(projects, { relationName: "assignedProjects" }),
+  bids: many(bids),
+  messages: many(messages),
+  escrowPaymentsAsClient: many(escrowPayments, { relationName: "clientEscrow" }),
+  escrowPaymentsAsEditor: many(escrowPayments, { relationName: "editorEscrow" }),
+}));
+
+export const editorProfilesRelations = relations(editorProfiles, ({ one }) => ({
+  user: one(users, {
+    fields: [editorProfiles.userId],
+    references: [users.id],
+  }),
+}));
+
+export const priceGroupsRelations = relations(priceGroups, ({ many }) => ({
+  memberships: many(groupMemberships),
+  projects: many(projects),
+  messages: many(messages),
+}));
+
+export const groupMembershipsRelations = relations(groupMemberships, ({ one }) => ({
+  user: one(users, {
+    fields: [groupMemberships.userId],
+    references: [users.id],
+  }),
+  group: one(priceGroups, {
+    fields: [groupMemberships.groupId],
+    references: [priceGroups.id],
+  }),
+}));
+
+export const projectsRelations = relations(projects, ({ one, many }) => ({
+  client: one(users, {
+    fields: [projects.clientId],
+    references: [users.id],
+    relationName: "clientProjects",
+  }),
+  assignedEditor: one(users, {
+    fields: [projects.assignedEditorId],
+    references: [users.id],
+    relationName: "assignedProjects",
+  }),
+  group: one(priceGroups, {
+    fields: [projects.groupId],
+    references: [priceGroups.id],
+  }),
+  bids: many(bids),
+  messages: many(messages),
+  escrowPayment: one(escrowPayments, {
+    fields: [projects.id],
+    references: [escrowPayments.projectId],
+  }),
+}));
+
+export const bidsRelations = relations(bids, ({ one }) => ({
+  project: one(projects, {
+    fields: [bids.projectId],
+    references: [projects.id],
+  }),
+  editor: one(users, {
+    fields: [bids.editorId],
+    references: [users.id],
+  }),
+}));
+
+export const messagesRelations = relations(messages, ({ one }) => ({
+  group: one(priceGroups, {
+    fields: [messages.groupId],
+    references: [priceGroups.id],
+  }),
+  sender: one(users, {
+    fields: [messages.senderId],
+    references: [users.id],
+  }),
+  relatedProject: one(projects, {
+    fields: [messages.relatedProjectId],
+    references: [projects.id],
+  }),
+}));
+
+export const escrowPaymentsRelations = relations(escrowPayments, ({ one }) => ({
+  project: one(projects, {
+    fields: [escrowPayments.projectId],
+    references: [projects.id],
+  }),
+  client: one(users, {
+    fields: [escrowPayments.clientId],
+    references: [users.id],
+    relationName: "clientEscrow",
+  }),
+  editor: one(users, {
+    fields: [escrowPayments.editorId],
+    references: [users.id],
+    relationName: "editorEscrow",
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEditorProfileSchema = createInsertSchema(editorProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertPriceGroupSchema = createInsertSchema(priceGroups).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertGroupMembershipSchema = createInsertSchema(groupMemberships).omit({
+  id: true,
+  joinedAt: true,
+});
+
+export const insertProjectSchema = createInsertSchema(projects).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertBidSchema = createInsertSchema(bids).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMessageSchema = createInsertSchema(messages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEscrowPaymentSchema = createInsertSchema(escrowPayments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type EditorProfile = typeof editorProfiles.$inferSelect;
+export type InsertEditorProfile = z.infer<typeof insertEditorProfileSchema>;
+
+export type PriceGroup = typeof priceGroups.$inferSelect;
+export type InsertPriceGroup = z.infer<typeof insertPriceGroupSchema>;
+
+export type GroupMembership = typeof groupMemberships.$inferSelect;
+export type InsertGroupMembership = z.infer<typeof insertGroupMembershipSchema>;
+
+export type Project = typeof projects.$inferSelect;
+export type InsertProject = z.infer<typeof insertProjectSchema>;
+
+export type Bid = typeof bids.$inferSelect;
+export type InsertBid = z.infer<typeof insertBidSchema>;
+
+export type Message = typeof messages.$inferSelect;
+export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+export type EscrowPayment = typeof escrowPayments.$inferSelect;
+export type InsertEscrowPayment = z.infer<typeof insertEscrowPaymentSchema>;

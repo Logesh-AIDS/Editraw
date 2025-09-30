@@ -1,0 +1,376 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { WebSocketServer, WebSocket } from "ws";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Get editor profile if user is an editor
+      let editorProfile = null;
+      if (user.role === 'editor') {
+        editorProfile = await storage.getEditorProfile(userId);
+      }
+
+      res.json({ ...user, editorProfile });
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // User registration/profile setup
+  app.post('/api/users/setup', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { role, editorProfile } = req.body;
+
+      // Update user role
+      await storage.upsertUser({
+        id: userId,
+        email: req.user.claims.email,
+        firstName: req.user.claims.first_name,
+        lastName: req.user.claims.last_name,
+        profileImageUrl: req.user.claims.profile_image_url,
+        role,
+      });
+
+      // Create editor profile if role is editor
+      if (role === 'editor' && editorProfile) {
+        await storage.createEditorProfile({
+          userId,
+          ...editorProfile,
+        });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error setting up user:", error);
+      res.status(500).json({ message: "Failed to setup user" });
+    }
+  });
+
+  // Price groups
+  app.get('/api/groups', async (req, res) => {
+    try {
+      const groups = await storage.getAllPriceGroups();
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching groups:", error);
+      res.status(500).json({ message: "Failed to fetch groups" });
+    }
+  });
+
+  app.post('/api/groups/:groupId/join', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { groupId } = req.params;
+
+      const membership = await storage.joinGroup({ userId, groupId });
+      res.json(membership);
+    } catch (error) {
+      console.error("Error joining group:", error);
+      res.status(500).json({ message: "Failed to join group" });
+    }
+  });
+
+  // Projects
+  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const projectData = insertProjectSchema.parse({
+        ...req.body,
+        clientId: userId,
+      });
+
+      const project = await storage.createProject(projectData);
+      
+      // Create a message in the group feed for the project
+      await storage.createMessage({
+        groupId: project.groupId,
+        senderId: userId,
+        content: `New project posted: ${project.title}`,
+        messageType: 'project',
+        relatedProjectId: project.id,
+        isAnonymous: false,
+      });
+
+      res.json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      res.status(500).json({ message: "Failed to create project" });
+    }
+  });
+
+  app.get('/api/groups/:groupId/projects', async (req, res) => {
+    try {
+      const { groupId } = req.params;
+      const projects = await storage.getProjectsByGroup(groupId);
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  app.get('/api/projects/:projectId', async (req, res) => {
+    try {
+      const { projectId } = req.params;
+      const project = await storage.getProject(projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      res.json(project);
+    } catch (error) {
+      console.error("Error fetching project:", error);
+      res.status(500).json({ message: "Failed to fetch project" });
+    }
+  });
+
+  // Bids
+  app.post('/api/projects/:projectId/bids', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { projectId } = req.params;
+      
+      // Generate shroud ID for anonymity
+      const shroudId = `shroud_${Math.random().toString(36).substr(2, 9)}`;
+      
+      const bidData = insertBidSchema.parse({
+        ...req.body,
+        projectId,
+        editorId: userId,
+        shroudId,
+      });
+
+      const bid = await storage.createBid(bidData);
+      res.json(bid);
+    } catch (error) {
+      console.error("Error creating bid:", error);
+      res.status(500).json({ message: "Failed to create bid" });
+    }
+  });
+
+  app.get('/api/projects/:projectId/bids', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectId } = req.params;
+      const bids = await storage.getBidsByProject(projectId);
+      
+      // Return anonymized bids (hide editor identity unless bid is accepted)
+      const anonymizedBids = bids.map(bid => ({
+        ...bid,
+        editorId: bid.status === 'accepted' ? bid.editorId : null,
+      }));
+      
+      res.json(anonymizedBids);
+    } catch (error) {
+      console.error("Error fetching bids:", error);
+      res.status(500).json({ message: "Failed to fetch bids" });
+    }
+  });
+
+  app.post('/api/bids/:bidId/accept', isAuthenticated, async (req: any, res) => {
+    try {
+      const { bidId } = req.params;
+      const userId = req.user.claims.sub;
+      
+      // Get the bid and verify the user is the project owner
+      const bid = await storage.getBid(bidId);
+      if (!bid) {
+        return res.status(404).json({ message: "Bid not found" });
+      }
+
+      const project = await storage.getProject(bid.projectId);
+      if (!project || project.clientId !== userId) {
+        return res.status(403).json({ message: "Unauthorized" });
+      }
+
+      // Accept the bid and update project
+      const acceptedBid = await storage.updateBidStatus(bidId, 'accepted');
+      await storage.updateProject(bid.projectId, {
+        status: 'assigned',
+        assignedEditorId: bid.editorId,
+      });
+
+      // Create escrow payment
+      const platformFee = parseFloat(bid.amount) * 0.05; // 5% platform fee
+      await storage.createEscrowPayment({
+        projectId: bid.projectId,
+        clientId: userId,
+        editorId: bid.editorId,
+        amount: bid.amount,
+        platformFee: platformFee.toString(),
+        status: 'pending',
+      });
+
+      res.json(acceptedBid);
+    } catch (error) {
+      console.error("Error accepting bid:", error);
+      res.status(500).json({ message: "Failed to accept bid" });
+    }
+  });
+
+  // Messages
+  app.get('/api/groups/:groupId/messages', async (req, res) => {
+    try {
+      const { groupId } = req.params;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const messages = await storage.getMessagesByGroup(groupId, limit);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/groups/:groupId/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { groupId } = req.params;
+      
+      const messageData = insertMessageSchema.parse({
+        ...req.body,
+        groupId,
+        senderId: userId,
+      });
+
+      const message = await storage.createMessage(messageData);
+      res.json(message);
+    } catch (error) {
+      console.error("Error creating message:", error);
+      res.status(500).json({ message: "Failed to create message" });
+    }
+  });
+
+  // Escrow
+  app.get('/api/projects/:projectId/escrow', isAuthenticated, async (req, res) => {
+    try {
+      const { projectId } = req.params;
+      const escrow = await storage.getEscrowPayment(projectId);
+      res.json(escrow);
+    } catch (error) {
+      console.error("Error fetching escrow:", error);
+      res.status(500).json({ message: "Failed to fetch escrow" });
+    }
+  });
+
+  app.post('/api/projects/:projectId/escrow/deposit', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectId } = req.params;
+      // In a real implementation, this would integrate with a payment processor
+      // For now, we'll just update the status to simulate escrow deposit
+      const escrow = await storage.updateEscrowStatus(projectId, 'deposited');
+      res.json(escrow);
+    } catch (error) {
+      console.error("Error depositing to escrow:", error);
+      res.status(500).json({ message: "Failed to deposit to escrow" });
+    }
+  });
+
+  app.post('/api/projects/:projectId/escrow/release', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectId } = req.params;
+      const escrow = await storage.updateEscrowStatus(projectId, 'released');
+      
+      // Update project status to completed
+      await storage.updateProject(projectId, { status: 'completed' });
+      
+      res.json(escrow);
+    } catch (error) {
+      console.error("Error releasing escrow:", error);
+      res.status(500).json({ message: "Failed to release escrow" });
+    }
+  });
+
+  // Initialize default price groups if they don't exist
+  app.post('/api/admin/init-groups', async (req, res) => {
+    try {
+      const existingGroups = await storage.getAllPriceGroups();
+      if (existingGroups.length === 0) {
+        const defaultGroups = [
+          {
+            name: "Budget ($50-200)",
+            minBudget: "50",
+            maxBudget: "200",
+            description: "Affordable editing for small projects",
+            color: "green",
+            icon: "fas fa-dollar-sign",
+          },
+          {
+            name: "Standard ($200-500)",
+            minBudget: "200",
+            maxBudget: "500",
+            description: "Professional quality editing",
+            color: "blue",
+            icon: "fas fa-star",
+          },
+          {
+            name: "Premium ($500-1500)",
+            minBudget: "500",
+            maxBudget: "1500",
+            description: "High-end editing with advanced features",
+            color: "purple",
+            icon: "fas fa-crown",
+          },
+          {
+            name: "Enterprise ($1500+)",
+            minBudget: "1500",
+            maxBudget: null,
+            description: "Enterprise-level editing services",
+            color: "amber",
+            icon: "fas fa-building",
+          },
+        ];
+
+        for (const group of defaultGroups) {
+          await storage.createPriceGroup(group);
+        }
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error initializing groups:", error);
+      res.status(500).json({ message: "Failed to initialize groups" });
+    }
+  });
+
+  const httpServer = createServer(app);
+
+  // WebSocket server for real-time messaging
+  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  wss.on('connection', (ws: WebSocket) => {
+    ws.on('message', (data: Buffer) => {
+      try {
+        const message = JSON.parse(data.toString());
+        
+        // Broadcast message to all connected clients
+        // In a production app, you'd want to filter by group membership
+        wss.clients.forEach((client: WebSocket) => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) {
+            client.send(JSON.stringify(message));
+          }
+        });
+      } catch (error) {
+        console.error('WebSocket message error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      console.log('WebSocket connection closed');
+    });
+  });
+
+  return httpServer;
+}
