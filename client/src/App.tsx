@@ -6,6 +6,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { WebSocketProvider } from "@/components/websocket-provider";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
+import { RegistrationModal } from "@/components/registration-modal";
+import { useState, useEffect } from "react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
 import Home from "@/pages/home";
@@ -15,23 +17,39 @@ import Reels from "@/pages/reels";
 import Profile from "@/pages/profile";
 
 function Router() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const [showRegistration, setShowRegistration] = useState(false);
+
+  useEffect(() => {
+    if (isAuthenticated && user && !(user as any).role) {
+      setShowRegistration(true);
+    }
+  }, [isAuthenticated, user]);
 
   return (
-    <Switch>
-      {isLoading || !isAuthenticated ? (
-        <Route path="/" component={Landing} />
-      ) : (
-        <AuthenticatedLayout>
-          <Route path="/" component={Home} />
-          <Route path="/groups/:groupId" component={Groups} />
-          <Route path="/groups/:groupId/info" component={GroupInfo} />
-          <Route path="/reels" component={Reels} />
-          <Route path="/profile" component={Profile} />
-        </AuthenticatedLayout>
+    <>
+      <Switch>
+        {isLoading || !isAuthenticated ? (
+          <Route path="/" component={Landing} />
+        ) : (
+          <AuthenticatedLayout>
+            <Route path="/" component={Home} />
+            <Route path="/groups/:groupId" component={Groups} />
+            <Route path="/groups/:groupId/info" component={GroupInfo} />
+            <Route path="/reels" component={Reels} />
+            <Route path="/profile" component={Profile} />
+          </AuthenticatedLayout>
+        )}
+        <Route component={NotFound} />
+      </Switch>
+      
+      {isAuthenticated && (
+        <RegistrationModal 
+          isOpen={showRegistration} 
+          onClose={() => setShowRegistration(false)} 
+        />
       )}
-      <Route component={NotFound} />
-    </Switch>
+    </>
   );
 }
 

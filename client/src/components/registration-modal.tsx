@@ -29,10 +29,10 @@ export function RegistrationModal({ isOpen, onClose }: RegistrationModalProps) {
     onSuccess: () => {
       toast({
         title: "Success",
-        description: "Profile setup complete! Redirecting to sign in...",
+        description: "Profile setup complete!",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.reload();
       }, 1000);
     },
     onError: (error) => {

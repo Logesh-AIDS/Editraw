@@ -1,10 +1,7 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { RegistrationModal } from "@/components/registration-modal";
 
 export default function Landing() {
-  const [showRegistration, setShowRegistration] = useState(false);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
@@ -33,7 +30,7 @@ export default function Landing() {
             <Button 
               variant="outline" 
               size="lg"
-              onClick={() => setShowRegistration(true)}
+              onClick={() => window.location.href = "/api/login"}
               data-testid="button-register"
             >
               Get Started
@@ -137,11 +134,6 @@ export default function Landing() {
           </div>
         </div>
       </div>
-
-      <RegistrationModal 
-        isOpen={showRegistration} 
-        onClose={() => setShowRegistration(false)} 
-      />
     </div>
   );
 }
