@@ -26,9 +26,13 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     ws.current.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
-        console.log("Received message:", message);
-        // Handle incoming messages here
-        // You could dispatch events or update state
+        console.log("Received WebSocket message:", message);
+        
+        // Dispatch custom event for components to listen to
+        const customEvent = new CustomEvent("websocket-message", {
+          detail: message,
+        });
+        window.dispatchEvent(customEvent);
       } catch (error) {
         console.error("Error parsing WebSocket message:", error);
       }

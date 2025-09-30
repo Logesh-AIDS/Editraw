@@ -3,6 +3,8 @@ import { formatDistanceToNow } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BidModal } from "./bid-modal";
+import { BidListModal } from "./bid-list-modal";
+import { useAuth } from "@/hooks/useAuth";
 
 interface ProjectPostProps {
   project: any;
@@ -10,7 +12,12 @@ interface ProjectPostProps {
 }
 
 export function ProjectPost({ project, userRole }: ProjectPostProps) {
+  const { user } = useAuth();
   const [showBidModal, setShowBidModal] = useState(false);
+  const [showBidListModal, setShowBidListModal] = useState(false);
+  
+  // Check if current user is the project owner
+  const isProjectOwner = user && (user as any).id === project.clientId;
 
   return (
     <>
@@ -70,14 +77,25 @@ export function ProjectPost({ project, userRole }: ProjectPostProps) {
                   <i className="fas fa-bookmark mr-1"></i>8 saved
                 </span>
               </div>
-              {userRole === "editor" && (
-                <Button 
-                  onClick={() => setShowBidModal(true)}
-                  data-testid="button-place-bid"
-                >
-                  <i className="fas fa-hand-paper mr-2"></i>Place Bid
-                </Button>
-              )}
+              <div className="flex items-center space-x-2">
+                {userRole === "client" && isProjectOwner ? (
+                  <Button 
+                    variant="outline"
+                    onClick={() => setShowBidListModal(true)}
+                    data-testid="button-view-bids"
+                  >
+                    <i className="fas fa-list mr-2"></i>View Bids
+                  </Button>
+                ) : null}
+                {userRole === "editor" ? (
+                  <Button 
+                    onClick={() => setShowBidModal(true)}
+                    data-testid="button-place-bid"
+                  >
+                    <i className="fas fa-hand-paper mr-2"></i>Place Bid
+                  </Button>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>
@@ -86,6 +104,12 @@ export function ProjectPost({ project, userRole }: ProjectPostProps) {
       <BidModal 
         isOpen={showBidModal}
         onClose={() => setShowBidModal(false)}
+        project={project}
+      />
+
+      <BidListModal
+        isOpen={showBidListModal}
+        onClose={() => setShowBidListModal(false)}
         project={project}
       />
     </>

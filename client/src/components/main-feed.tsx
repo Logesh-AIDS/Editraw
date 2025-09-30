@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProjectPost } from "./project-post";
+import { NewProjectModal } from "./new-project-modal";
 import { useWebSocket } from "@/components/websocket-provider";
+import { queryClient } from "@/lib/queryClient";
 
 interface MainFeedProps {
   userRole: string;
@@ -12,6 +14,7 @@ interface MainFeedProps {
 
 export function MainFeed({ userRole, groupId }: MainFeedProps) {
   const [message, setMessage] = useState("");
+  const [showNewProjectModal, setShowNewProjectModal] = useState(false);
   const { sendMessage } = useWebSocket();
 
   // Fetch projects for the current group
@@ -27,6 +30,35 @@ export function MainFeed({ userRole, groupId }: MainFeedProps) {
     enabled: !!groupId,
     retry: false,
   });
+
+  // Listen for WebSocket events for real-time updates
+  useEffect(() => {
+    const handleWebSocketMessage = (event: any) => {
+      const data = event.detail;
+      
+      // Handle new project events
+      if (data.type === "new_project" && data.groupId === groupId) {
+        // Invalidate queries to refresh the feed
+        queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "projects"] });
+      }
+      
+      // Handle bid acceptance events
+      if (data.type === "bid_accepted" && data.groupId === groupId) {
+        queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "projects"] });
+      }
+    };
+
+    // Add event listener for WebSocket custom events
+    if (typeof window !== "undefined") {
+      window.addEventListener("websocket-message", handleWebSocketMessage);
+    }
+
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("websocket-message", handleWebSocketMessage);
+      }
+    };
+  }, [groupId]);
 
   const handleSendMessage = () => {
     if (!message.trim() || !groupId) return;
@@ -67,6 +99,15 @@ export function MainFeed({ userRole, groupId }: MainFeedProps) {
             </p>
           </div>
           <div className="flex items-center space-x-2">
+            {userRole === "client" && (
+              <Button 
+                onClick={() => setShowNewProjectModal(true)}
+                size="sm" 
+                data-testid="button-new-project"
+              >
+                <i className="fas fa-plus mr-1"></i>New Project
+              </Button>
+            )}
             <Button variant="outline" size="sm" data-testid="button-search">
               <i className="fas fa-search mr-1"></i>Search
             </Button>
@@ -157,6 +198,15 @@ export function MainFeed({ userRole, groupId }: MainFeedProps) {
           </Button>
         </div>
       </div>
+
+      {/* New Project Modal */}
+      {groupId && (
+        <NewProjectModal
+          isOpen={showNewProjectModal}
+          onClose={() => setShowNewProjectModal(false)}
+          groupId={groupId}
+        />
+      )}
     </main>
   );
 }
