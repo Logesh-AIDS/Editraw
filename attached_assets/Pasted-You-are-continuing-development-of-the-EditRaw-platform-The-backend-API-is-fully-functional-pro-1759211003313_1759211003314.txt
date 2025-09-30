@@ -1,0 +1,70 @@
+You are continuing development of the **EditRaw** platform. The backend API is fully functional (projects, bids, messaging, escrow, authentication). The frontend is partially complete (groups view, project cards, bid modal, basic profiles).
+
+Your task is to **implement the entire Client Project Flow** on the frontend in React/Next.js with Tailwind CSS. Code must be modular, clean, and production-ready. All data must sync seamlessly with backend endpoints.
+
+### Requirements for this Stage
+
+#### 1. Project Creation (Client Side)
+
+* **UI/UX:** A modal or dedicated form accessible within a price group.
+* **Fields:** Title, Budget, Duration, Style/Type, Detailed Description.
+* **Submission:**
+
+  * Call `POST /api/projects` (backend ready).
+  * On success, update group feed instantly using either WebSocket events or `react-query` refetch.
+* **Validation:** Ensure all fields are validated before submission (budget = number, duration = time units, description = non-empty).
+
+#### 2. Project Feed Integration
+
+* Show client-created projects inside their respective group feeds.
+* Projects should update in **real-time** (new projects appear without refresh).
+* Each project card should allow:
+
+  * Expand/Collapse to view details.
+  * A **“View Bids”** button if client is project owner.
+
+#### 3. Bid Review (Client Side)
+
+* When a client opens their project:
+
+  * Fetch all bids from `GET /api/projects/:id/bids`.
+  * Display in a list with Tailwind cards.
+  * Each bid shows:
+
+    * Anonymous editor ID (e.g., “Editor #12”).
+    * Proposed price.
+    * Estimated duration.
+    * Message/notes from editor.
+  * UI should be scrollable, clean, and minimalistic.
+
+#### 4. Accepting a Bid
+
+* Each bid card has an **“Accept Bid”** button.
+* On click:
+
+  1. Call `POST /api/bids/:id/accept`.
+  2. Trigger **escrow deposit confirmation modal** (payment flow will be built in the next stage).
+  3. Once bid is accepted:
+
+     * Reveal editor profile to client (fetch via `/api/users/:editorId`).
+     * Mark project as “In Progress.”
+
+#### 5. State Management
+
+* Use **React Query** (preferred) for fetching, caching, and refetching project/bid data.
+* Use **Context/Redux** only for global states (auth, user info, group membership).
+* Ensure optimistic updates where applicable.
+
+#### 6. Styling
+
+* Tailwind-based design, clean and modern.
+* Use components like **cards, modals, and grids** for layout.
+* Ensure responsive behavior across mobile, tablet, and desktop.
+
+### Deliverables
+
+* Fully functional **Project Creation Flow**.
+* Real-time **Group Project Feed** updates.
+* **Bid Review Interface** for clients.
+* **Accept Bid** functionality tied to backend.
+* Smooth, modular, and scalable codebase.
