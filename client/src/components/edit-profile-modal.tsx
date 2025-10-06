@@ -6,7 +6,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { X } from "lucide-react";
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -73,16 +72,7 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="bg-[#262626] border-[#363636] text-white max-w-md" data-testid="dialog-edit-profile">
         <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="text-xl">Edit Profile</DialogTitle>
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-white"
-              data-testid="button-close-dialog"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <DialogTitle className="text-xl">Edit Profile</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
