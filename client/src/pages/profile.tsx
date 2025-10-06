@@ -458,7 +458,18 @@ export default function Profile() {
 
         <div className="p-8 text-center">
           <Button 
-            onClick={() => window.location.href = "/api/logout"}
+            onClick={async () => {
+              try {
+                await fetch('/api/auth/logout', {
+                  method: 'POST',
+                  credentials: 'include',
+                });
+                window.location.href = '/';
+              } catch (error) {
+                console.error('Logout failed:', error);
+                window.location.href = '/';
+              }
+            }}
             variant="ghost"
             className="text-gray-400 hover:text-white"
             data-testid="button-logout"

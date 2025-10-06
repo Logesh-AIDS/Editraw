@@ -19,6 +19,10 @@ export default function GroupInfo() {
   const { toast } = useToast();
   const [isEditingDescription, setIsEditingDescription] = useState(false);
   const [description, setDescription] = useState("");
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  
+  const isAdmin = (user as any)?.role === 'admin';
 
   const { data: group, isLoading } = useQuery<PriceGroup>({
     queryKey: ["/api/groups", groupId],
@@ -27,8 +31,9 @@ export default function GroupInfo() {
   });
 
   useEffect(() => {
-    if (group?.description) {
-      setDescription(group.description);
+    if (group) {
+      setDescription(group.description || "");
+      setGroupName(group.name || "");
     }
   }, [group]);
 
@@ -55,8 +60,44 @@ export default function GroupInfo() {
     },
   });
 
+  const updateNameMutation = useMutation({
+    mutationFn: async (newName: string) => {
+      await apiRequest("PATCH", `/api/groups/${groupId}`, {
+        name: newName,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/groups"] });
+      setIsEditingName(false);
+      toast({
+        title: "Success",
+        description: "Group name updated successfully",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to update group name",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSaveDescription = () => {
     updateDescriptionMutation.mutate(description);
+  };
+
+  const handleSaveName = () => {
+    if (!groupName.trim()) {
+      toast({
+        title: "Error",
+        description: "Group name cannot be empty",
+        variant: "destructive",
+      });
+      return;
+    }
+    updateNameMutation.mutate(groupName);
   };
 
   if (isLoading || !group) {
@@ -96,9 +137,53 @@ export default function GroupInfo() {
                 )}
               </Avatar>
               <div className="flex-1">
-                <CardTitle className="text-2xl" data-testid="text-group-name">
-                  {group.name}
-                </CardTitle>
+                {isEditingName ? (
+                  <div className="space-y-2">
+                    <Input
+                      value={groupName}
+                      onChange={(e) => setGroupName(e.target.value)}
+                      placeholder="Enter group name..."
+                      data-testid="input-group-name"
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={handleSaveName}
+                        disabled={updateNameMutation.isPending}
+                        data-testid="button-save-name"
+                      >
+                        Save
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setGroupName(group.name);
+                          setIsEditingName(false);
+                        }}
+                        data-testid="button-cancel-name"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <CardTitle className="text-2xl" data-testid="text-group-name">
+                      {group.name}
+                    </CardTitle>
+                    {isAdmin && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setIsEditingName(true)}
+                        data-testid="button-edit-name"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </div>
+                )}
                 <p className="text-muted-foreground" data-testid="text-group-budget">
                   ${group.minBudget}{group.maxBudget ? ` - $${group.maxBudget}` : "+"}
                 </p>
@@ -110,7 +195,7 @@ export default function GroupInfo() {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="font-semibold">Description</h3>
-                  {!isEditingDescription && (
+                  {!isEditingDescription && isAdmin && (
                     <Button
                       variant="ghost"
                       size="sm"
