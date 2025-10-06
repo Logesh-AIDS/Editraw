@@ -30,10 +30,12 @@ function Router() {
   }, [isAuthenticated, user]);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated && location !== "/") {
+    const publicRoutes = ["/", "/login", "/signup"];
+    const currentPath = window.location.pathname;
+    if (!isLoading && !isAuthenticated && !publicRoutes.includes(currentPath)) {
       setLocation("/");
     }
-  }, [isLoading, isAuthenticated, location, setLocation]);
+  }, [isLoading, isAuthenticated, setLocation]);
 
   return (
     <>
