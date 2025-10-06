@@ -17,6 +17,8 @@ import Groups from "@/pages/groups";
 import GroupInfo from "@/pages/group-info";
 import Reels from "@/pages/reels";
 import Profile from "@/pages/profile";
+import { ClientSignupForm } from "@/components/client-signup-form";
+import { EditorSignupForm } from "@/components/editor-signup-form";
 
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -30,7 +32,7 @@ function Router() {
   }, [isAuthenticated, user]);
 
   useEffect(() => {
-    const publicRoutes = ["/", "/login", "/signup"];
+    const publicRoutes = ["/", "/login", "/signup", "/signup/client", "/signup/editor"];
     const currentPath = window.location.pathname;
     if (!isLoading && !isAuthenticated && !publicRoutes.includes(currentPath)) {
       setLocation("/");
@@ -45,6 +47,8 @@ function Router() {
             <Route path="/" component={Landing} />
             <Route path="/login" component={Login} />
             <Route path="/signup" component={Signup} />
+            <Route path="/signup/client" component={ClientSignupForm} />
+            <Route path="/signup/editor" component={EditorSignupForm} />
           </>
         ) : (
           <AuthenticatedLayout>

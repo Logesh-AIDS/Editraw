@@ -1,7 +1,17 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { UserTypeModal } from "@/components/user-type-modal";
+import { useLocation } from "wouter";
 
 export default function Landing() {
+  const [showUserTypeModal, setShowUserTypeModal] = useState(false);
+  const [, setLocation] = useLocation();
+
+  const handleUserTypeSelect = (type: "client" | "editor") => {
+    setShowUserTypeModal(false);
+    setLocation(type === "client" ? "/signup/client" : "/signup/editor");
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-secondary/5">
@@ -22,7 +32,7 @@ export default function Landing() {
           <div className="flex gap-4 justify-center">
             <Button 
               size="lg"
-              onClick={() => window.location.href = "/login"}
+              onClick={() => setLocation("/login")}
               data-testid="button-login"
             >
               Sign In
@@ -30,13 +40,19 @@ export default function Landing() {
             <Button 
               variant="outline" 
               size="lg"
-              onClick={() => window.location.href = "/signup"}
+              onClick={() => setShowUserTypeModal(true)}
               data-testid="button-register"
             >
               Get Started
             </Button>
           </div>
         </div>
+
+        <UserTypeModal
+          isOpen={showUserTypeModal}
+          onClose={() => setShowUserTypeModal(false)}
+          onSelectType={handleUserTypeSelect}
+        />
 
         {/* Features */}
         <div className="grid md:grid-cols-3 gap-8 mb-16">
