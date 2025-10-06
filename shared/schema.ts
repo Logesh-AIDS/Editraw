@@ -150,6 +150,38 @@ export const escrowPayments = pgTable("escrow_payments", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+// Reels
+export const reels = pgTable("reels", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  videoUrl: varchar("video_url").notNull(),
+  thumbnailUrl: varchar("thumbnail_url"),
+  caption: text("caption"),
+  tags: text("tags").array(),
+  likesCount: integer("likes_count").default(0),
+  viewsCount: integer("views_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Reel likes
+export const reelLikes = pgTable("reel_likes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reelId: varchar("reel_id").notNull().references(() => reels.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Reel mentions
+export const reelMentions = pgTable("reel_mentions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  reelId: varchar("reel_id").references(() => reels.id),
+  messageId: varchar("message_id").references(() => messages.id),
+  mentionedUserId: varchar("mentioned_user_id").notNull().references(() => users.id),
+  mentionerUserId: varchar("mentioner_user_id").notNull().references(() => users.id),
+  content: text("content"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
   clientProfile: one(clientProfiles, {
@@ -167,6 +199,10 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   messages: many(messages),
   escrowPaymentsAsClient: many(escrowPayments, { relationName: "clientEscrow" }),
   escrowPaymentsAsEditor: many(escrowPayments, { relationName: "editorEscrow" }),
+  reels: many(reels),
+  reelLikes: many(reelLikes),
+  mentionsReceived: many(reelMentions, { relationName: "mentionedUser" }),
+  mentionsGiven: many(reelMentions, { relationName: "mentionerUser" }),
 }));
 
 export const clientProfilesRelations = relations(clientProfiles, ({ one }) => ({
@@ -266,6 +302,47 @@ export const escrowPaymentsRelations = relations(escrowPayments, ({ one }) => ({
   }),
 }));
 
+export const reelsRelations = relations(reels, ({ one, many }) => ({
+  user: one(users, {
+    fields: [reels.userId],
+    references: [users.id],
+  }),
+  likes: many(reelLikes),
+  mentions: many(reelMentions),
+}));
+
+export const reelLikesRelations = relations(reelLikes, ({ one }) => ({
+  reel: one(reels, {
+    fields: [reelLikes.reelId],
+    references: [reels.id],
+  }),
+  user: one(users, {
+    fields: [reelLikes.userId],
+    references: [users.id],
+  }),
+}));
+
+export const reelMentionsRelations = relations(reelMentions, ({ one }) => ({
+  reel: one(reels, {
+    fields: [reelMentions.reelId],
+    references: [reels.id],
+  }),
+  message: one(messages, {
+    fields: [reelMentions.messageId],
+    references: [messages.id],
+  }),
+  mentionedUser: one(users, {
+    fields: [reelMentions.mentionedUserId],
+    references: [users.id],
+    relationName: "mentionedUser",
+  }),
+  mentionerUser: one(users, {
+    fields: [reelMentions.mentionerUserId],
+    references: [users.id],
+    relationName: "mentionerUser",
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -318,6 +395,21 @@ export const insertEscrowPaymentSchema = createInsertSchema(escrowPayments).omit
   updatedAt: true,
 });
 
+export const insertReelSchema = createInsertSchema(reels).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertReelLikeSchema = createInsertSchema(reelLikes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertReelMentionSchema = createInsertSchema(reelMentions).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -346,3 +438,12 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
 export type EscrowPayment = typeof escrowPayments.$inferSelect;
 export type InsertEscrowPayment = z.infer<typeof insertEscrowPaymentSchema>;
+
+export type Reel = typeof reels.$inferSelect;
+export type InsertReel = z.infer<typeof insertReelSchema>;
+
+export type ReelLike = typeof reelLikes.$inferSelect;
+export type InsertReelLike = z.infer<typeof insertReelLikeSchema>;
+
+export type ReelMention = typeof reelMentions.$inferSelect;
+export type InsertReelMention = z.infer<typeof insertReelMentionSchema>;
