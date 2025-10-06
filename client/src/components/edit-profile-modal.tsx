@@ -16,8 +16,11 @@ interface EditProfileModalProps {
 
 export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProps) {
   const { toast } = useToast();
+  const isEditor = user?.role === 'editor';
+  
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
+  const [title, setTitle] = useState(user?.editorProfile?.title || "");
   const [bio, setBio] = useState(user?.editorProfile?.bio || "");
   const [specialties, setSpecialties] = useState(
     user?.editorProfile?.specialties?.join(", ") || ""
@@ -29,17 +32,23 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
     setIsSubmitting(true);
 
     try {
-      const specialtiesArray = specialties
-        .split(",")
-        .map((s: string) => s.trim())
-        .filter((s: string) => s.length > 0);
-
-      await apiRequest("POST", "/api/users/update-profile", {
+      const payload: any = {
         firstName,
         lastName,
-        bio,
-        specialties: specialtiesArray,
-      });
+      };
+
+      if (isEditor) {
+        const specialtiesArray = specialties
+          .split(",")
+          .map((s: string) => s.trim())
+          .filter((s: string) => s.length > 0);
+
+        payload.bio = bio;
+        payload.specialties = specialtiesArray;
+        payload.title = title;
+      }
+
+      await apiRequest("POST", "/api/users/update-profile", payload);
 
       await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
 
@@ -99,31 +108,47 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="bio" className="text-gray-300">Bio</Label>
-            <Textarea
-              id="bio"
-              value={bio}
-              onChange={(e) => setBio(e.target.value)}
-              placeholder="Tell us about yourself..."
-              className="bg-[#363636] border-[#404040] text-white min-h-[100px]"
-              data-testid="input-bio"
-            />
-          </div>
+          {isEditor && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="title" className="text-gray-300">Professional Title</Label>
+                <Input
+                  id="title"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Senior Video Editor"
+                  className="bg-[#363636] border-[#404040] text-white"
+                  data-testid="input-title"
+                />
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="specialties" className="text-gray-300">
-              Specialties (comma separated)
-            </Label>
-            <Input
-              id="specialties"
-              value={specialties}
-              onChange={(e) => setSpecialties(e.target.value)}
-              placeholder="e.g. Video Editing, Color Grading, Motion Graphics"
-              className="bg-[#363636] border-[#404040] text-white"
-              data-testid="input-specialties"
-            />
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="bio" className="text-gray-300">Bio</Label>
+                <Textarea
+                  id="bio"
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Tell us about yourself..."
+                  className="bg-[#363636] border-[#404040] text-white min-h-[100px]"
+                  data-testid="input-bio"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="specialties" className="text-gray-300">
+                  Specialties (comma separated)
+                </Label>
+                <Input
+                  id="specialties"
+                  value={specialties}
+                  onChange={(e) => setSpecialties(e.target.value)}
+                  placeholder="e.g. Video Editing, Color Grading, Motion Graphics"
+                  className="bg-[#363636] border-[#404040] text-white"
+                  data-testid="input-specialties"
+                />
+              </div>
+            </>
+          )}
 
           <div className="flex gap-2 pt-4">
             <Button

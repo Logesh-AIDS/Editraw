@@ -67,7 +67,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users/update-profile', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { firstName, lastName, bio, specialties } = req.body;
+      const { firstName, lastName, title, bio, specialties } = req.body;
 
       // Get current user
       const currentUser = await storage.getUser(userId);
@@ -91,12 +91,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         if (existingProfile) {
           await storage.updateEditorProfile(userId, {
+            title,
             bio,
             specialties,
           });
         } else {
           await storage.createEditorProfile({
             userId,
+            title,
             bio,
             specialties,
           });
