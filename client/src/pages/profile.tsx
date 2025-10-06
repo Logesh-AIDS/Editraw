@@ -12,27 +12,6 @@ export default function Profile() {
 
   const userName = (user as any).firstName || "User Name";
   const userHandle = `${(user as any).firstName || "user"}_${(user as any).lastName || "name"}`.toLowerCase();
-  
-  const storyHighlights = [
-    { id: 1, name: "Food", image: "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=150&h=150&fit=crop" },
-    { id: 2, name: "nature", image: "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=150&h=150&fit=crop" },
-    { id: 3, name: "style", image: "https://images.unsplash.com/photo-1445205170230-053b83016050?w=150&h=150&fit=crop" },
-    { id: 4, name: "shoes", image: "https://images.unsplash.com/photo-1460353581641-37baddab0fa2?w=150&h=150&fit=crop" },
-    { id: 5, name: "bag", image: "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?w=150&h=150&fit=crop" },
-    { id: 6, name: "night out", image: "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?w=150&h=150&fit=crop" },
-  ];
-
-  const photos = [
-    "https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1517849845537-4d257902454a?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1543466835-00a7907e9de1?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=400&h=400&fit=crop",
-    "https://images.unsplash.com/photo-1551524559-8af4e6624178?w=400&h=400&fit=crop",
-  ];
 
   return (
     <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
@@ -81,7 +60,7 @@ export default function Profile() {
             <div className="font-semibold mb-1" data-testid="text-display-name">{userName}</div>
           </div>
 
-          <div className="flex gap-2 mb-6">
+          <div className="flex gap-2">
             <Button 
               variant="secondary" 
               className="flex-1 bg-[#363636] hover:bg-[#404040] text-white border-0 rounded-lg"
@@ -96,24 +75,6 @@ export default function Profile() {
             >
               <UserCircle2 className="w-5 h-5" />
             </Button>
-          </div>
-
-          <div className="mb-6">
-            <div className="text-sm text-gray-400 mb-3 font-semibold">Story highlights</div>
-            <div className="flex gap-4 overflow-x-auto pb-2">
-              {storyHighlights.map((story) => (
-                <div key={story.id} className="flex flex-col items-center gap-1 min-w-[70px]" data-testid={`story-${story.id}`}>
-                  <div className="w-16 h-16 rounded-full border-2 border-gray-600 p-0.5">
-                    <img 
-                      src={story.image} 
-                      alt={story.name}
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  </div>
-                  <span className="text-xs text-gray-300">{story.name}</span>
-                </div>
-              ))}
-            </div>
           </div>
         </div>
 
@@ -135,17 +96,12 @@ export default function Profile() {
         </div>
 
         <div className="grid grid-cols-3 gap-0.5">
-          {photos.map((photo, index) => (
+          {[...Array(9)].map((_, index) => (
             <div 
               key={index} 
               className="aspect-square bg-gray-800"
               data-testid={`photo-${index}`}
             >
-              <img 
-                src={photo} 
-                alt={`Post ${index + 1}`}
-                className="w-full h-full object-cover"
-              />
             </div>
           ))}
         </div>
