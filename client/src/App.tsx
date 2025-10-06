@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -19,12 +19,19 @@ import Profile from "@/pages/profile";
 function Router() {
   const { user, isAuthenticated, isLoading } = useAuth();
   const [showRegistration, setShowRegistration] = useState(false);
+  const [location, setLocation] = useLocation();
 
   useEffect(() => {
     if (isAuthenticated && user && !(user as any).role) {
       setShowRegistration(true);
     }
   }, [isAuthenticated, user]);
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated && location !== "/") {
+      setLocation("/");
+    }
+  }, [isLoading, isAuthenticated, location, setLocation]);
 
   return (
     <>
