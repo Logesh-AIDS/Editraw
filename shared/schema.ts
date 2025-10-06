@@ -54,6 +54,7 @@ export const clientProfiles = pgTable("client_profiles", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id),
   editPreferences: text("edit_preferences"),
+  editorTypeNeeded: varchar("editor_type_needed"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
