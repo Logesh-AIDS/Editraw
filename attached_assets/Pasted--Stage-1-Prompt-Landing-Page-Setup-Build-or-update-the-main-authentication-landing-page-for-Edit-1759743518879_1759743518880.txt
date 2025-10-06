@@ -1,0 +1,57 @@
+🧩 Stage 1 Prompt — Landing Page Setup
+Build or update the main authentication landing page for EditRaw.
+This page should have a clean UI with two buttons: “Get Started” and “Sign In.”
+When the user clicks Get Started, open a modal or redirect to a flow where they can choose between Client and Editor.
+When the user clicks Sign In, open the existing login form for returning users.
+Make sure the page has minimal, modern styling and connects correctly to routing logic (e.g., /signup and /login routes).
+🧩 Stage 2 Prompt — User Type Selection
+Implement a UserTypeModal component that appears when a user clicks “Get Started.”
+It should display two clear options:
+Client (looking for an editor)
+Editor (providing editing services)
+When the user selects one, it should navigate to their respective sign-up form — ClientSignupForm.tsx or EditorSignupForm.tsx.
+Use simple animations (fade or slide) and ensure the modal closes correctly when cancelled.
+🧩 Stage 3 Prompt — Client Signup Form
+Create a ClientSignupForm.tsx component.
+Fields required:
+Username → auto-generated anonymous ID (e.g., Client#2451)
+Email
+Password
+Mobile number
+Type of editor they’re looking for (dropdown: cinematic, reels, vlog, etc.)
+On form submission, call:
+POST /api/auth/signup
+{
+  role: "client",
+  username,
+  email,
+  password,
+  mobile,
+  editor_type_needed
+}
+After successful response → auto-login → redirect to the Client Home Page (Group Feed).
+🧩 Stage 4 Prompt — Editor Signup Form
+Create EditorSignupForm.tsx for users who choose the editor role.
+Fields required:
+Username → auto-generated anonymous ID (e.g., Editor#8743)
+Email
+Password
+Mobile number
+Editing type(s) (multi-select dropdown: Reels, Wedding, Short Form, Corporate, etc.)
+On submission, call the same signup API with role = "editor".
+After success → auto-login → redirect to Editor Profile Setup Page (already exists).
+Ensure that this new data syncs with the existing editor profile schema in the database.
+🧩 Stage 5 Prompt — Sign In Flow
+Update or rebuild the SignInForm.tsx component.
+It should allow existing users (client or editor) to log in using either their username or email + password.
+On successful login, check the role from API response and redirect accordingly:
+role = client → Group Feed page
+role = editor → Editor Profile page
+Handle validation (empty fields, wrong credentials) and keep session persistence using local storage or cookies.
+🧩 Stage 6 Prompt — Integration & Auto Login
+After signup (for both client and editor), automatically sign the user in using the returned session token or cookie.
+Do not require them to manually re-login after creating an account.
+Ensure navigation flow works smoothly:
+New user (Get Started → Select Role → Signup → Auto Login → Redirect).
+Existing user (Sign In → Redirect).
+Test both flows fully.
