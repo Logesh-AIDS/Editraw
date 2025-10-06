@@ -13,21 +13,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post('/api/auth/signup', async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { username, email, password } = req.body;
 
-      if (!email || !password) {
-        return res.status(400).json({ message: "Email and password are required" });
+      if (!username || !email || !password) {
+        return res.status(400).json({ message: "Username, email and password are required" });
       }
 
-      // Check if user already exists
-      const existingUser = await storage.getUserByEmail(email);
-      if (existingUser) {
+      // Check if email already exists
+      const existingEmail = await storage.getUserByEmail(email);
+      if (existingEmail) {
         return res.status(400).json({ message: "Email already registered" });
+      }
+
+      // Check if username already exists
+      const existingUsername = await storage.getUserByUsername(username);
+      if (existingUsername) {
+        return res.status(400).json({ message: "Username already taken" });
       }
 
       // Hash password and create user
       const hashedPassword = await hashPassword(password);
       const user = await storage.createUser({
+        username,
         email,
         password: hashedPassword,
       });
