@@ -392,4 +392,357 @@ export class DatabaseStorage implements IStorage {
   }
 }
 
-export const storage = new DatabaseStorage();
+export class MemStorage implements IStorage {
+  private users: Map<string, User> = new Map();
+  private clientProfiles: Map<string, ClientProfile> = new Map();
+  private editorProfiles: Map<string, EditorProfile> = new Map();
+  private priceGroups: Map<string, PriceGroup> = new Map();
+  private groupMemberships: Map<string, GroupMembership> = new Map();
+  private projectsMap: Map<string, Project> = new Map();
+  private bidsMap: Map<string, Bid> = new Map();
+  private messagesMap: Map<string, Message> = new Map();
+  private escrowPayments: Map<string, EscrowPayment> = new Map();
+  private reelsMap: Map<string, Reel> = new Map();
+  private reelLikesMap: Map<string, ReelLike> = new Map();
+  private reelMentionsMap: Map<string, ReelMention> = new Map();
+
+  async getUser(id: string): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const now = new Date();
+    const existingUser = this.users.get(userData.id!);
+    const user: User = {
+      id: userData.id!,
+      email: userData.email || null,
+      firstName: userData.firstName || null,
+      lastName: userData.lastName || null,
+      profileImageUrl: userData.profileImageUrl || null,
+      role: userData.role || existingUser?.role || null,
+      anonymousName: userData.anonymousName || existingUser?.anonymousName || null,
+      phone: userData.phone || existingUser?.phone || null,
+      instagram: userData.instagram || existingUser?.instagram || null,
+      createdAt: existingUser?.createdAt || now,
+      updatedAt: now,
+    };
+    this.users.set(userData.id!, user);
+    return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+
+  async getClientProfile(userId: string): Promise<ClientProfile | undefined> {
+    return Array.from(this.clientProfiles.values()).find(p => p.userId === userId);
+  }
+
+  async createClientProfile(profile: InsertClientProfile): Promise<ClientProfile> {
+    const now = new Date();
+    const id = `cp_${Math.random().toString(36).substr(2, 9)}`;
+    const created: ClientProfile = {
+      id,
+      userId: profile.userId,
+      editPreferences: profile.editPreferences || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.clientProfiles.set(id, created);
+    return created;
+  }
+
+  async getEditorProfile(userId: string): Promise<EditorProfile | undefined> {
+    return Array.from(this.editorProfiles.values()).find(p => p.userId === userId);
+  }
+
+  async createEditorProfile(profile: InsertEditorProfile): Promise<EditorProfile> {
+    const now = new Date();
+    const id = `ep_${Math.random().toString(36).substr(2, 9)}`;
+    const created: EditorProfile = {
+      id,
+      userId: profile.userId,
+      title: profile.title || null,
+      bio: profile.bio || null,
+      specialties: profile.specialties || null,
+      portfolioUrls: profile.portfolioUrls || null,
+      rating: profile.rating || null,
+      totalProjects: profile.totalProjects || null,
+      completionRate: profile.completionRate || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.editorProfiles.set(id, created);
+    return created;
+  }
+
+  async updateEditorProfile(userId: string, updates: Partial<InsertEditorProfile>): Promise<EditorProfile> {
+    const existing = await this.getEditorProfile(userId);
+    if (!existing) throw new Error('Profile not found');
+    const updated: EditorProfile = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    this.editorProfiles.set(existing.id, updated);
+    return updated;
+  }
+
+  async getAllPriceGroups(): Promise<PriceGroup[]> {
+    return Array.from(this.priceGroups.values());
+  }
+
+  async getPriceGroup(id: string): Promise<PriceGroup | undefined> {
+    return this.priceGroups.get(id);
+  }
+
+  async createPriceGroup(group: InsertPriceGroup): Promise<PriceGroup> {
+    const now = new Date();
+    const id = `pg_${Math.random().toString(36).substr(2, 9)}`;
+    const created: PriceGroup = {
+      id,
+      name: group.name,
+      minBudget: group.minBudget,
+      maxBudget: group.maxBudget || null,
+      description: group.description || null,
+      color: group.color,
+      icon: group.icon,
+      logoUrl: group.logoUrl || null,
+      createdAt: now,
+    };
+    this.priceGroups.set(id, created);
+    return created;
+  }
+
+  async updatePriceGroup(id: string, updates: Partial<InsertPriceGroup>): Promise<PriceGroup> {
+    const existing = this.priceGroups.get(id);
+    if (!existing) throw new Error('Group not found');
+    const updated: PriceGroup = {
+      ...existing,
+      name: updates.name || existing.name,
+      minBudget: updates.minBudget || existing.minBudget,
+      maxBudget: updates.maxBudget !== undefined ? updates.maxBudget : existing.maxBudget,
+      description: updates.description !== undefined ? updates.description : existing.description,
+      color: updates.color || existing.color,
+      icon: updates.icon || existing.icon,
+      logoUrl: updates.logoUrl !== undefined ? updates.logoUrl : existing.logoUrl,
+    };
+    this.priceGroups.set(id, updated);
+    return updated;
+  }
+
+  async getUserGroupMemberships(userId: string): Promise<GroupMembership[]> {
+    return Array.from(this.groupMemberships.values()).filter(m => m.userId === userId);
+  }
+
+  async joinGroup(membership: InsertGroupMembership): Promise<GroupMembership> {
+    const now = new Date();
+    const id = `gm_${Math.random().toString(36).substr(2, 9)}`;
+    const created: GroupMembership = {
+      id,
+      ...membership,
+      joinedAt: now,
+    };
+    this.groupMemberships.set(id, created);
+    return created;
+  }
+
+  async leaveGroup(userId: string, groupId: string): Promise<boolean> {
+    const membership = Array.from(this.groupMemberships.entries()).find(
+      ([_, m]) => m.userId === userId && m.groupId === groupId
+    );
+    if (membership) {
+      this.groupMemberships.delete(membership[0]);
+      return true;
+    }
+    return false;
+  }
+
+  async createProject(project: InsertProject): Promise<Project> {
+    const now = new Date();
+    const id = `proj_${Math.random().toString(36).substr(2, 9)}`;
+    const created: Project = {
+      id,
+      clientId: project.clientId,
+      groupId: project.groupId,
+      title: project.title,
+      description: project.description,
+      budget: project.budget,
+      deadline: project.deadline,
+      requirements: project.requirements || null,
+      tags: project.tags || null,
+      status: project.status || 'active',
+      assignedEditorId: project.assignedEditorId || null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.projectsMap.set(id, created);
+    return created;
+  }
+
+  async getProject(id: string): Promise<Project | undefined> {
+    return this.projectsMap.get(id);
+  }
+
+  async getProjectsByGroup(groupId: string): Promise<Project[]> {
+    return Array.from(this.projectsMap.values())
+      .filter(p => p.groupId === groupId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getProjectsByClient(clientId: string): Promise<Project[]> {
+    return Array.from(this.projectsMap.values())
+      .filter(p => p.clientId === clientId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async updateProject(id: string, updates: Partial<InsertProject>): Promise<Project> {
+    const existing = this.projectsMap.get(id);
+    if (!existing) throw new Error('Project not found');
+    const updated: Project = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    this.projectsMap.set(id, updated);
+    return updated;
+  }
+
+  async createBid(bid: InsertBid): Promise<Bid> {
+    const now = new Date();
+    const id = `bid_${Math.random().toString(36).substr(2, 9)}`;
+    const created: Bid = {
+      id,
+      projectId: bid.projectId,
+      editorId: bid.editorId,
+      shroudId: bid.shroudId,
+      amount: bid.amount,
+      deliveryTime: bid.deliveryTime,
+      pitch: bid.pitch,
+      status: bid.status || 'pending',
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.bidsMap.set(id, created);
+    return created;
+  }
+
+  async getBidsByProject(projectId: string): Promise<Bid[]> {
+    return Array.from(this.bidsMap.values())
+      .filter(b => b.projectId === projectId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getBid(id: string): Promise<Bid | undefined> {
+    return this.bidsMap.get(id);
+  }
+
+  async updateBidStatus(id: string, status: 'pending' | 'accepted' | 'rejected'): Promise<Bid> {
+    const existing = this.bidsMap.get(id);
+    if (!existing) throw new Error('Bid not found');
+    const updated: Bid = {
+      ...existing,
+      status,
+      updatedAt: new Date(),
+    };
+    this.bidsMap.set(id, updated);
+    return updated;
+  }
+
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const now = new Date();
+    const id = `msg_${Math.random().toString(36).substr(2, 9)}`;
+    const created: Message = {
+      id,
+      groupId: message.groupId,
+      senderId: message.senderId,
+      content: message.content,
+      messageType: message.messageType || 'text',
+      relatedProjectId: message.relatedProjectId || null,
+      isAnonymous: message.isAnonymous || null,
+      createdAt: now,
+    };
+    this.messagesMap.set(id, created);
+    return created;
+  }
+
+  async getMessagesByGroup(groupId: string, limit: number = 50): Promise<Message[]> {
+    return Array.from(this.messagesMap.values())
+      .filter(m => m.groupId === groupId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0))
+      .slice(0, limit);
+  }
+
+  async createEscrowPayment(payment: InsertEscrowPayment): Promise<EscrowPayment> {
+    const now = new Date();
+    const id = `esc_${Math.random().toString(36).substr(2, 9)}`;
+    const created: EscrowPayment = {
+      id,
+      projectId: payment.projectId,
+      clientId: payment.clientId,
+      editorId: payment.editorId,
+      amount: payment.amount,
+      platformFee: payment.platformFee,
+      status: payment.status || 'pending',
+      depositedAt: null,
+      releasedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.escrowPayments.set(id, created);
+    return created;
+  }
+
+  async getEscrowPayment(projectId: string): Promise<EscrowPayment | undefined> {
+    return Array.from(this.escrowPayments.values()).find(p => p.projectId === projectId);
+  }
+
+  async updateEscrowStatus(projectId: string, status: 'pending' | 'deposited' | 'released' | 'refunded'): Promise<EscrowPayment> {
+    const existing = await this.getEscrowPayment(projectId);
+    if (!existing) throw new Error('Escrow payment not found');
+    const now = new Date();
+    const updated: EscrowPayment = {
+      ...existing,
+      status,
+      updatedAt: now,
+      depositedAt: status === 'deposited' ? now : existing.depositedAt,
+      releasedAt: status === 'released' ? now : existing.releasedAt,
+    };
+    this.escrowPayments.set(existing.id, updated);
+    return updated;
+  }
+
+  async getUserReels(userId: string): Promise<Reel[]> {
+    return Array.from(this.reelsMap.values())
+      .filter(r => r.userId === userId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getUserLikedReels(userId: string): Promise<Reel[]> {
+    const likedReelIds = Array.from(this.reelLikesMap.values())
+      .filter(l => l.userId === userId)
+      .map(l => l.reelId);
+    return Array.from(this.reelsMap.values())
+      .filter(r => likedReelIds.includes(r.id))
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getUserMentions(userId: string): Promise<(ReelMention & { reel?: Reel; mentioner?: User })[]> {
+    return Array.from(this.reelMentionsMap.values())
+      .filter(m => m.mentionedUserId === userId)
+      .map(mention => ({
+        ...mention,
+        reel: mention.reelId ? this.reelsMap.get(mention.reelId) : undefined,
+        mentioner: this.users.get(mention.mentionerUserId),
+      }))
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+
+  async getReelLikesByReelId(reelId: string): Promise<ReelLike[]> {
+    return Array.from(this.reelLikesMap.values())
+      .filter(l => l.reelId === reelId)
+      .sort((a, b) => (b.createdAt?.getTime() || 0) - (a.createdAt?.getTime() || 0));
+  }
+}
+
+export const storage = new MemStorage();

@@ -5,7 +5,6 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
-import { pool } from "./db";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -459,40 +458,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Admin endpoint to run database migrations
+  // Admin endpoint to run database migrations (disabled for in-memory storage)
   app.post('/api/admin/run-migrations', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const currentUser = await storage.getUser(userId);
-
-      // Check if user is admin
-      if (!currentUser || currentUser.role !== 'admin') {
-        return res.status(403).json({ message: "Only admins can run migrations" });
-      }
-
-      // Run migrations
-      await pool.query(`
-        ALTER TABLE users 
-        ADD COLUMN IF NOT EXISTS anonymous_name VARCHAR,
-        ADD COLUMN IF NOT EXISTS phone VARCHAR,
-        ADD COLUMN IF NOT EXISTS instagram VARCHAR;
-      `);
-      
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS client_profiles (
-          id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
-          user_id VARCHAR NOT NULL REFERENCES users(id),
-          edit_preferences TEXT,
-          created_at TIMESTAMP DEFAULT NOW(),
-          updated_at TIMESTAMP DEFAULT NOW()
-        );
-      `);
-
-      res.json({ success: true, message: "Migrations completed successfully" });
-    } catch (error) {
-      console.error("Error running migrations:", error);
-      res.status(500).json({ message: "Failed to run migrations", error: String(error) });
-    }
+    res.json({ success: true, message: "Migrations not needed for in-memory storage" });
   });
 
   // Admin endpoint to export user data to CSV
