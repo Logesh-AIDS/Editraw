@@ -13,7 +13,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post('/api/auth/signup', async (req, res) => {
     try {
-      const { username, email, password } = req.body;
+      const { username, email, password, role, mobile, editorTypeNeeded, editingTypes } = req.body;
 
       if (!username || !email || !password) {
         return res.status(400).json({ message: "Username, email and password are required" });
@@ -37,9 +37,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username,
         email,
         password: hashedPassword,
+        role: role || null,
+        phone: mobile || null,
+        anonymousName: username,
       });
 
-      // Set session
+      // Create profile based on role
+      if (role === 'client') {
+        await storage.createClientProfile({
+          userId: user.id,
+          editorTypeNeeded: editorTypeNeeded || null,
+        });
+      } else if (role === 'editor') {
+        await storage.createEditorProfile({
+          userId: user.id,
+          specialties: editingTypes || [],
+        });
+      }
+
+      // Set session (auto-login)
       req.session.userId = user.id;
 
       // Return user without password

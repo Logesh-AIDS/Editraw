@@ -509,6 +509,7 @@ export class MemStorage implements IStorage {
       id,
       userId: profile.userId,
       editPreferences: profile.editPreferences || null,
+      editorTypeNeeded: profile.editorTypeNeeded || null,
       createdAt: now,
       updatedAt: now,
     };
