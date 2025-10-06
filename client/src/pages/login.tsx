@@ -44,12 +44,20 @@ export default function Login() {
         throw new Error(error.message || "Login failed");
       }
 
+      const user = await response.json();
+
       toast({
         title: "Success",
         description: "Logged in successfully",
       });
 
-      setLocation("/");
+      if (user.role === "client") {
+        setLocation("/");
+      } else if (user.role === "editor") {
+        setLocation("/profile");
+      } else {
+        setLocation("/");
+      }
     } catch (error: any) {
       toast({
         title: "Error",
