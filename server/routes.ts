@@ -2,18 +2,92 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupAuth, isAuthenticated, hashPassword, comparePassword } from "./auth";
 import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
-  await setupAuth(app);
+  setupAuth(app);
 
   // Auth routes
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+  app.post('/api/auth/signup', async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      // Check if user already exists
+      const existingUser = await storage.getUserByEmail(email);
+      if (existingUser) {
+        return res.status(400).json({ message: "Email already registered" });
+      }
+
+      // Hash password and create user
+      const hashedPassword = await hashPassword(password);
+      const user = await storage.createUser({
+        email,
+        password: hashedPassword,
+      });
+
+      // Set session
+      req.session.userId = user.id;
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error during signup:", error);
+      res.status(500).json({ message: "Failed to create account" });
+    }
+  });
+
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const { email, password } = req.body;
+
+      if (!email || !password) {
+        return res.status(400).json({ message: "Email and password are required" });
+      }
+
+      // Find user by email
+      const user = await storage.getUserByEmail(email);
+      if (!user) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+
+      // Verify password
+      const isValid = await comparePassword(password, user.password);
+      if (!isValid) {
+        return res.status(401).json({ message: "Invalid email or password" });
+      }
+
+      // Set session
+      req.session.userId = user.id;
+
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      console.error("Error during login:", error);
+      res.status(500).json({ message: "Failed to login" });
+    }
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ message: "Failed to logout" });
+      }
+      res.json({ message: "Logged out successfully" });
+    });
+  });
+
+  app.get('/api/auth/user', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
       const user = await storage.getUser(userId);
       if (!user) {
         return res.status(404).json({ message: "User not found" });
@@ -31,7 +105,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         editorProfile = await storage.getEditorProfile(userId);
       }
 
-      res.json({ ...user, clientProfile, editorProfile });
+      // Return user without password
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({ ...userWithoutPassword, clientProfile, editorProfile });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -39,18 +115,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User registration/profile setup
-  app.post('/api/users/setup', isAuthenticated, async (req: any, res) => {
+  app.post('/api/users/setup', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { role, anonymousName, phone, instagram, clientProfile, editorProfile } = req.body;
+      
+      const currentUser = await storage.getUser(userId);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
 
       // Update user with role and personal details
       await storage.upsertUser({
         id: userId,
-        email: req.user.claims.email,
-        firstName: req.user.claims.first_name,
-        lastName: req.user.claims.last_name,
-        profileImageUrl: req.user.claims.profile_image_url,
+        email: currentUser.email,
+        password: currentUser.password,
+        firstName: currentUser.firstName,
+        lastName: currentUser.lastName,
+        profileImageUrl: currentUser.profileImageUrl,
         role,
         anonymousName,
         phone,
@@ -81,9 +163,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update user profile
-  app.post('/api/users/update-profile', isAuthenticated, async (req: any, res) => {
+  app.post('/api/users/update-profile', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { firstName, lastName, title, bio, specialties } = req.body;
 
       // Get current user
@@ -96,6 +178,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await storage.upsertUser({
         id: userId,
         email: currentUser.email,
+        password: currentUser.password,
         firstName: firstName || currentUser.firstName,
         lastName: lastName || currentUser.lastName,
         profileImageUrl: currentUser.profileImageUrl,
@@ -154,9 +237,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/groups/:groupId', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/groups/:groupId', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { groupId } = req.params;
       
       // Get user to check if they are admin
@@ -186,9 +269,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/groups/:groupId/join', isAuthenticated, async (req: any, res) => {
+  app.post('/api/groups/:groupId/join', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { groupId } = req.params;
 
       const membership = await storage.joinGroup({ userId, groupId });
@@ -200,9 +283,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Projects
-  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+  app.post('/api/projects', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const projectData = insertProjectSchema.parse({
         ...req.body,
         clientId: userId,
@@ -253,9 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Bids
-  app.post('/api/projects/:projectId/bids', isAuthenticated, async (req: any, res) => {
+  app.post('/api/projects/:projectId/bids', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { projectId } = req.params;
       
       // Generate shroud ID for anonymity
@@ -276,7 +359,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:projectId/bids', isAuthenticated, async (req: any, res) => {
+  app.get('/api/projects/:projectId/bids', isAuthenticated, async (req, res) => {
     try {
       const { projectId } = req.params;
       const bids = await storage.getBidsByProject(projectId);
@@ -294,10 +377,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/bids/:bidId/accept', isAuthenticated, async (req: any, res) => {
+  app.post('/api/bids/:bidId/accept', isAuthenticated, async (req, res) => {
     try {
       const { bidId } = req.params;
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       
       // Get the bid and verify the user is the project owner
       const bid = await storage.getBid(bidId);
@@ -348,9 +431,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/groups/:groupId/messages', isAuthenticated, async (req: any, res) => {
+  app.post('/api/groups/:groupId/messages', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const { groupId } = req.params;
       
       const messageData = insertMessageSchema.parse({
@@ -459,14 +542,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Admin endpoint to run database migrations (disabled for in-memory storage)
-  app.post('/api/admin/run-migrations', isAuthenticated, async (req: any, res) => {
+  app.post('/api/admin/run-migrations', isAuthenticated, async (req, res) => {
     res.json({ success: true, message: "Migrations not needed for in-memory storage" });
   });
 
   // Admin endpoint to export user data to CSV
-  app.get('/api/admin/export-users', isAuthenticated, async (req: any, res) => {
+  app.get('/api/admin/export-users', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId!;
       const currentUser = await storage.getUser(userId);
 
       // Check if user is admin

@@ -22,7 +22,7 @@ export default function Landing() {
           <div className="flex gap-4 justify-center">
             <Button 
               size="lg"
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/login"}
               data-testid="button-login"
             >
               Sign In
@@ -30,7 +30,7 @@ export default function Landing() {
             <Button 
               variant="outline" 
               size="lg"
-              onClick={() => window.location.href = "/api/login"}
+              onClick={() => window.location.href = "/signup"}
               data-testid="button-register"
             >
               Get Started

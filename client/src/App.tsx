@@ -10,6 +10,8 @@ import { RegistrationModal } from "@/components/registration-modal";
 import { useState, useEffect } from "react";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/landing";
+import Login from "@/pages/login";
+import Signup from "@/pages/signup";
 import Home from "@/pages/home";
 import Groups from "@/pages/groups";
 import GroupInfo from "@/pages/group-info";
@@ -37,7 +39,11 @@ function Router() {
     <>
       <Switch>
         {isLoading || !isAuthenticated ? (
-          <Route path="/" component={Landing} />
+          <>
+            <Route path="/" component={Landing} />
+            <Route path="/login" component={Login} />
+            <Route path="/signup" component={Signup} />
+          </>
         ) : (
           <AuthenticatedLayout>
             <Route path="/" component={Home} />
