@@ -135,6 +135,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update user with role and personal details
       await storage.upsertUser({
         id: userId,
+        username: currentUser.username,
         email: currentUser.email,
         password: currentUser.password,
         firstName: currentUser.firstName,
@@ -184,6 +185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update basic user info
       await storage.upsertUser({
         id: userId,
+        username: currentUser.username,
         email: currentUser.email,
         password: currentUser.password,
         firstName: firstName || currentUser.firstName,

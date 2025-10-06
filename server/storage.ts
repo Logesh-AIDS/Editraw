@@ -477,8 +477,8 @@ export class MemStorage implements IStorage {
     const existingUser = this.users.get(userData.id!);
     const user: User = {
       id: userData.id!,
-      username: userData.username || existingUser?.username || null,
-      email: userData.email || null,
+      username: userData.username || existingUser?.username || '',
+      email: userData.email || existingUser?.email || '',
       password: userData.password || existingUser?.password || '',
       firstName: userData.firstName || null,
       lastName: userData.lastName || null,
