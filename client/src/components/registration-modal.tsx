@@ -15,6 +15,14 @@ interface RegistrationModalProps {
 
 export function RegistrationModal({ isOpen, onClose }: RegistrationModalProps) {
   const [selectedRole, setSelectedRole] = useState<"client" | "editor" | null>(null);
+  const [commonData, setCommonData] = useState({
+    anonymousName: "",
+    phone: "",
+    instagram: "",
+  });
+  const [clientData, setClientData] = useState({
+    editPreferences: "",
+  });
   const [editorData, setEditorData] = useState({
     title: "",
     bio: "",
@@ -48,9 +56,18 @@ export function RegistrationModal({ isOpen, onClose }: RegistrationModalProps) {
     e.preventDefault();
     if (!selectedRole) return;
 
-    const payload: any = { role: selectedRole };
+    const payload: any = { 
+      role: selectedRole,
+      anonymousName: commonData.anonymousName,
+      phone: commonData.phone,
+      instagram: commonData.instagram,
+    };
 
-    if (selectedRole === "editor") {
+    if (selectedRole === "client") {
+      payload.clientProfile = {
+        editPreferences: clientData.editPreferences,
+      };
+    } else if (selectedRole === "editor") {
       payload.editorProfile = {
         title: editorData.title,
         bio: editorData.bio,
@@ -110,6 +127,65 @@ export function RegistrationModal({ isOpen, onClose }: RegistrationModalProps) {
               </div>
             </button>
           </div>
+
+          {/* Common Fields for Both Roles */}
+          {selectedRole && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <Label htmlFor="anonymousName">Anonymous Name</Label>
+                <Input
+                  id="anonymousName"
+                  placeholder="e.g., CreativeEditor123"
+                  value={commonData.anonymousName}
+                  onChange={(e) => setCommonData({ ...commonData, anonymousName: e.target.value })}
+                  data-testid="input-anonymous-name"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="phone">Phone Number (Admin Only)</Label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="e.g., +1234567890"
+                  value={commonData.phone}
+                  onChange={(e) => setCommonData({ ...commonData, phone: e.target.value })}
+                  data-testid="input-phone"
+                  required
+                />
+                <p className="text-xs text-muted-foreground mt-1">This will only be visible to admins</p>
+              </div>
+
+              <div>
+                <Label htmlFor="instagram">Instagram Handle (Admin Only)</Label>
+                <Input
+                  id="instagram"
+                  placeholder="e.g., @username"
+                  value={commonData.instagram}
+                  onChange={(e) => setCommonData({ ...commonData, instagram: e.target.value })}
+                  data-testid="input-instagram"
+                />
+                <p className="text-xs text-muted-foreground mt-1">This will only be visible to admins</p>
+              </div>
+            </div>
+          )}
+
+          {/* Client Additional Fields */}
+          {selectedRole === "client" && (
+            <div className="space-y-4 animate-fade-in">
+              <div>
+                <Label htmlFor="editPreferences">What Kind of Edit Are You Looking For?</Label>
+                <Textarea
+                  id="editPreferences"
+                  placeholder="e.g., YouTube vlogs, wedding videos, corporate content..."
+                  value={clientData.editPreferences}
+                  onChange={(e) => setClientData({ ...clientData, editPreferences: e.target.value })}
+                  data-testid="textarea-edit-preferences"
+                />
+              </div>
+            </div>
+          )}
 
           {/* Editor Additional Fields */}
           {selectedRole === "editor" && (

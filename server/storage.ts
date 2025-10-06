@@ -1,5 +1,6 @@
 import {
   users,
+  clientProfiles,
   editorProfiles,
   priceGroups,
   groupMemberships,
@@ -9,6 +10,8 @@ import {
   escrowPayments,
   type User,
   type UpsertUser,
+  type ClientProfile,
+  type InsertClientProfile,
   type EditorProfile,
   type InsertEditorProfile,
   type PriceGroup,
@@ -31,6 +34,11 @@ export interface IStorage {
   // User operations (required for Replit Auth)
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  
+  // Client profile operations
+  getClientProfile(userId: string): Promise<ClientProfile | undefined>;
+  createClientProfile(profile: InsertClientProfile): Promise<ClientProfile>;
   
   // Editor profile operations
   getEditorProfile(userId: string): Promise<EditorProfile | undefined>;
@@ -91,6 +99,26 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return user;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+
+  async getClientProfile(userId: string): Promise<ClientProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(clientProfiles)
+      .where(eq(clientProfiles.userId, userId));
+    return profile;
+  }
+
+  async createClientProfile(profile: InsertClientProfile): Promise<ClientProfile> {
+    const [created] = await db
+      .insert(clientProfiles)
+      .values(profile)
+      .returning();
+    return created;
   }
 
   // Editor profile operations

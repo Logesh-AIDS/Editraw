@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
+import { pool } from "./db";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -19,13 +20,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "User not found" });
       }
 
+      // Get client profile if user is a client
+      let clientProfile = null;
+      if (user.role === 'client') {
+        clientProfile = await storage.getClientProfile(userId);
+      }
+
       // Get editor profile if user is an editor
       let editorProfile = null;
       if (user.role === 'editor') {
         editorProfile = await storage.getEditorProfile(userId);
       }
 
-      res.json({ ...user, editorProfile });
+      res.json({ ...user, clientProfile, editorProfile });
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });
@@ -36,9 +43,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users/setup', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { role, editorProfile } = req.body;
+      const { role, anonymousName, phone, instagram, clientProfile, editorProfile } = req.body;
 
-      // Update user role
+      // Update user with role and personal details
       await storage.upsertUser({
         id: userId,
         email: req.user.claims.email,
@@ -46,7 +53,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         lastName: req.user.claims.last_name,
         profileImageUrl: req.user.claims.profile_image_url,
         role,
+        anonymousName,
+        phone,
+        instagram,
       });
+
+      // Create client profile if role is client
+      if (role === 'client' && clientProfile) {
+        await storage.createClientProfile({
+          userId,
+          editPreferences: clientProfile.editPreferences,
+        });
+      }
 
       // Create editor profile if role is editor
       if (role === 'editor' && editorProfile) {
@@ -438,6 +456,94 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error initializing groups:", error);
       res.status(500).json({ message: "Failed to initialize groups" });
+    }
+  });
+
+  // Admin endpoint to run database migrations
+  app.post('/api/admin/run-migrations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const currentUser = await storage.getUser(userId);
+
+      // Check if user is admin
+      if (!currentUser || currentUser.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can run migrations" });
+      }
+
+      // Run migrations
+      await pool.query(`
+        ALTER TABLE users 
+        ADD COLUMN IF NOT EXISTS anonymous_name VARCHAR,
+        ADD COLUMN IF NOT EXISTS phone VARCHAR,
+        ADD COLUMN IF NOT EXISTS instagram VARCHAR;
+      `);
+      
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS client_profiles (
+          id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
+          user_id VARCHAR NOT NULL REFERENCES users(id),
+          edit_preferences TEXT,
+          created_at TIMESTAMP DEFAULT NOW(),
+          updated_at TIMESTAMP DEFAULT NOW()
+        );
+      `);
+
+      res.json({ success: true, message: "Migrations completed successfully" });
+    } catch (error) {
+      console.error("Error running migrations:", error);
+      res.status(500).json({ message: "Failed to run migrations", error: String(error) });
+    }
+  });
+
+  // Admin endpoint to export user data to CSV
+  app.get('/api/admin/export-users', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const currentUser = await storage.getUser(userId);
+
+      // Check if user is admin
+      if (!currentUser || currentUser.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can export user data" });
+      }
+
+      // Get all users
+      const users = await storage.getAllUsers();
+
+      // Get profiles for each user
+      const usersWithProfiles = await Promise.all(
+        users.map(async (user) => {
+          let profile = null;
+          if (user.role === 'client') {
+            profile = await storage.getClientProfile(user.id);
+          } else if (user.role === 'editor') {
+            profile = await storage.getEditorProfile(user.id);
+          }
+          return { ...user, profile };
+        })
+      );
+
+      // Create CSV header
+      const csvHeader = 'ID,Email,First Name,Last Name,Role,Anonymous Name,Phone,Instagram,Edit Preferences,Title,Bio,Specialties,Created At\n';
+
+      // Create CSV rows
+      const csvRows = usersWithProfiles.map((user) => {
+        const editPreferences = user.role === 'client' && user.profile ? (user.profile as any).editPreferences || '' : '';
+        const title = user.role === 'editor' && user.profile ? (user.profile as any).title || '' : '';
+        const bio = user.role === 'editor' && user.profile ? (user.profile as any).bio || '' : '';
+        const specialties = user.role === 'editor' && user.profile ? ((user.profile as any).specialties || []).join('; ') : '';
+
+        return `"${user.id}","${user.email || ''}","${user.firstName || ''}","${user.lastName || ''}","${user.role}","${user.anonymousName || ''}","${user.phone || ''}","${user.instagram || ''}","${editPreferences}","${title}","${bio}","${specialties}","${user.createdAt}"`;
+      }).join('\n');
+
+      const csv = csvHeader + csvRows;
+
+      // Set headers for CSV download
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename=users-export.csv');
+      res.send(csv);
+    } catch (error) {
+      console.error("Error exporting users:", error);
+      res.status(500).json({ message: "Failed to export user data" });
     }
   });
 

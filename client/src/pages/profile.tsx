@@ -13,12 +13,15 @@ export default function Profile() {
     return <div>Loading...</div>;
   }
 
-  const userName = (user as any).firstName || "User Name";
-  const userHandle = `${(user as any).firstName || "user"}_${(user as any).lastName || "name"}`.toLowerCase();
+  const isAdmin = (user as any).role === 'admin';
+  const anonymousName = (user as any).anonymousName || "Anonymous User";
+  const displayName = isAdmin ? ((user as any).firstName || "User Name") : anonymousName;
+  const userHandle = (user as any).anonymousName || `${(user as any).firstName || "user"}_${(user as any).lastName || "name"}`.toLowerCase();
   const userRole = (user as any).role;
   const bio = (user as any).editorProfile?.bio || "";
   const specialties = (user as any).editorProfile?.specialties || [];
   const editorProfile = (user as any).editorProfile;
+  const clientProfile = (user as any).clientProfile;
 
   const isEditor = userRole === 'editor';
 
@@ -54,7 +57,7 @@ export default function Profile() {
             <Avatar className="w-20 h-20 border-2 border-gray-600" data-testid="avatar-profile">
               <AvatarImage src={(user as any).profileImageUrl} />
               <AvatarFallback className="bg-gray-700 text-white text-2xl">
-                {userName.charAt(0).toUpperCase()}
+                {displayName.charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
 
@@ -97,7 +100,7 @@ export default function Profile() {
           </div>
 
           <div className="mb-4">
-            <div className="font-semibold mb-1" data-testid="text-display-name">{userName}</div>
+            <div className="font-semibold mb-1" data-testid="text-display-name">{displayName}</div>
             {isEditor && editorProfile?.title && (
               <p className="text-sm text-purple-400 mb-1" data-testid="text-title">{editorProfile.title}</p>
             )}
@@ -115,6 +118,32 @@ export default function Profile() {
                     {tag}
                   </span>
                 ))}
+              </div>
+            )}
+            
+            {isAdmin && (
+              <div className="mt-3 p-3 bg-[#363636] rounded-lg space-y-1">
+                <p className="text-xs text-yellow-400 font-semibold mb-2">Admin Only - Personal Details</p>
+                {(user as any).phone && (
+                  <p className="text-xs text-gray-300" data-testid="text-phone">
+                    <span className="text-gray-400">Phone:</span> {(user as any).phone}
+                  </p>
+                )}
+                {(user as any).instagram && (
+                  <p className="text-xs text-gray-300" data-testid="text-instagram">
+                    <span className="text-gray-400">Instagram:</span> {(user as any).instagram}
+                  </p>
+                )}
+                {(user as any).email && (
+                  <p className="text-xs text-gray-300" data-testid="text-email">
+                    <span className="text-gray-400">Email:</span> {(user as any).email}
+                  </p>
+                )}
+                {userRole === 'client' && clientProfile?.editPreferences && (
+                  <p className="text-xs text-gray-300" data-testid="text-edit-preferences">
+                    <span className="text-gray-400">Looking for:</span> {clientProfile.editPreferences}
+                  </p>
+                )}
               </div>
             )}
           </div>

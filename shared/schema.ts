@@ -40,6 +40,18 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: userRoleEnum("role").notNull().default('client'),
+  anonymousName: varchar("anonymous_name"),
+  phone: varchar("phone"),
+  instagram: varchar("instagram"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Client profiles
+export const clientProfiles = pgTable("client_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  editPreferences: text("edit_preferences"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -140,6 +152,10 @@ export const escrowPayments = pgTable("escrow_payments", {
 
 // Relations
 export const usersRelations = relations(users, ({ one, many }) => ({
+  clientProfile: one(clientProfiles, {
+    fields: [users.id],
+    references: [clientProfiles.userId],
+  }),
   editorProfile: one(editorProfiles, {
     fields: [users.id],
     references: [editorProfiles.userId],
@@ -151,6 +167,13 @@ export const usersRelations = relations(users, ({ one, many }) => ({
   messages: many(messages),
   escrowPaymentsAsClient: many(escrowPayments, { relationName: "clientEscrow" }),
   escrowPaymentsAsEditor: many(escrowPayments, { relationName: "editorEscrow" }),
+}));
+
+export const clientProfilesRelations = relations(clientProfiles, ({ one }) => ({
+  user: one(users, {
+    fields: [clientProfiles.userId],
+    references: [users.id],
+  }),
 }));
 
 export const editorProfilesRelations = relations(editorProfiles, ({ one }) => ({
@@ -250,6 +273,12 @@ export const insertUserSchema = createInsertSchema(users).omit({
   updatedAt: true,
 });
 
+export const insertClientProfileSchema = createInsertSchema(clientProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 export const insertEditorProfileSchema = createInsertSchema(editorProfiles).omit({
   id: true,
   createdAt: true,
@@ -293,6 +322,9 @@ export const insertEscrowPaymentSchema = createInsertSchema(escrowPayments).omit
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type ClientProfile = typeof clientProfiles.$inferSelect;
+export type InsertClientProfile = z.infer<typeof insertClientProfileSchema>;
 
 export type EditorProfile = typeof editorProfiles.$inferSelect;
 export type InsertEditorProfile = z.infer<typeof insertEditorProfileSchema>;
