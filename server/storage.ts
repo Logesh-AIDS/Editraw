@@ -40,6 +40,8 @@ export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
   getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmailOrUsername(emailOrUsername: string): Promise<User | undefined>;
   createUser(user: Partial<User>): Promise<User>;
   upsertUser(user: UpsertUser): Promise<User>;
   getAllUsers(): Promise<User[]>;
@@ -98,6 +100,28 @@ export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
     return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async getUserByEmailOrUsername(emailOrUsername: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(
+      sql`${users.email} = ${emailOrUsername} OR ${users.username} = ${emailOrUsername}`
+    );
+    return user;
+  }
+
+  async createUser(user: Partial<User>): Promise<User> {
+    const [created] = await db.insert(users).values(user as any).returning();
+    return created;
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
@@ -416,11 +440,22 @@ export class MemStorage implements IStorage {
     return Array.from(this.users.values()).find(u => u.email === email);
   }
 
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(u => u.username === username);
+  }
+
+  async getUserByEmailOrUsername(emailOrUsername: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      u => u.email === emailOrUsername || u.username === emailOrUsername
+    );
+  }
+
   async createUser(userData: Partial<User>): Promise<User> {
     const now = new Date();
     const id = `user_${Math.random().toString(36).substr(2, 9)}`;
     const user: User = {
       id,
+      username: userData.username!,
       email: userData.email!,
       password: userData.password!,
       firstName: userData.firstName || null,
@@ -442,7 +477,9 @@ export class MemStorage implements IStorage {
     const existingUser = this.users.get(userData.id!);
     const user: User = {
       id: userData.id!,
+      username: userData.username || existingUser?.username || null,
       email: userData.email || null,
+      password: userData.password || existingUser?.password || '',
       firstName: userData.firstName || null,
       lastName: userData.lastName || null,
       profileImageUrl: userData.profileImageUrl || null,
