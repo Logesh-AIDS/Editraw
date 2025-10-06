@@ -95,15 +95,8 @@ export default function Profile() {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-0.5">
-          {[...Array(9)].map((_, index) => (
-            <div 
-              key={index} 
-              className="aspect-square bg-gray-800"
-              data-testid={`photo-${index}`}
-            >
-            </div>
-          ))}
+        <div className="py-20 text-center" data-testid="no-posts-message">
+          <p className="text-gray-400 text-lg">Add your post</p>
         </div>
 
         <div className="p-8 text-center">
