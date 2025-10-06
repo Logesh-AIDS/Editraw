@@ -33,7 +33,7 @@ export default function Profile() {
 
   const { data: userReels = [], isLoading: reelsLoading } = useQuery<any[]>({
     queryKey: ['/api/users', userId, 'reels'],
-    enabled: !!userId && activeTab === 'portfolio',
+    enabled: !!userId && (activeTab === 'portfolio' || activeTab === 'mentions'),
   });
 
   const { data: likedReels = [], isLoading: likedLoading } = useQuery<any[]>({
