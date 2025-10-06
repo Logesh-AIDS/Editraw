@@ -53,22 +53,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/auth/login', async (req, res) => {
     try {
-      const { email, password } = req.body;
+      const { emailOrUsername, password } = req.body;
 
-      if (!email || !password) {
-        return res.status(400).json({ message: "Email and password are required" });
+      if (!emailOrUsername || !password) {
+        return res.status(400).json({ message: "Username/email and password are required" });
       }
 
-      // Find user by email
-      const user = await storage.getUserByEmail(email);
+      // Find user by email or username
+      const user = await storage.getUserByEmailOrUsername(emailOrUsername);
       if (!user) {
-        return res.status(401).json({ message: "Invalid email or password" });
+        return res.status(401).json({ message: "Invalid username/email or password" });
       }
 
       // Verify password
       const isValid = await comparePassword(password, user.password);
       if (!isValid) {
-        return res.status(401).json({ message: "Invalid email or password" });
+        return res.status(401).json({ message: "Invalid username/email or password" });
       }
 
       // Set session
