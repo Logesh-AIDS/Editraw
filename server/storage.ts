@@ -8,6 +8,9 @@ import {
   bids,
   messages,
   escrowPayments,
+  reels,
+  reelLikes,
+  reelMentions,
   type User,
   type UpsertUser,
   type ClientProfile,
@@ -26,6 +29,9 @@ import {
   type InsertMessage,
   type EscrowPayment,
   type InsertEscrowPayment,
+  type Reel,
+  type ReelLike,
+  type ReelMention,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, sql } from "drizzle-orm";
@@ -77,6 +83,12 @@ export interface IStorage {
   createEscrowPayment(payment: InsertEscrowPayment): Promise<EscrowPayment>;
   getEscrowPayment(projectId: string): Promise<EscrowPayment | undefined>;
   updateEscrowStatus(projectId: string, status: 'pending' | 'deposited' | 'released' | 'refunded'): Promise<EscrowPayment>;
+  
+  // Reel operations
+  getUserReels(userId: string): Promise<Reel[]>;
+  getUserLikedReels(userId: string): Promise<Reel[]>;
+  getUserMentions(userId: string): Promise<(ReelMention & { reel?: Reel; mentioner?: User })[]>;
+  getReelLikesByReelId(reelId: string): Promise<ReelLike[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -328,6 +340,55 @@ export class DatabaseStorage implements IStorage {
       .where(eq(escrowPayments.projectId, projectId))
       .returning();
     return updated;
+  }
+
+  async getUserReels(userId: string): Promise<Reel[]> {
+    return await db
+      .select()
+      .from(reels)
+      .where(eq(reels.userId, userId))
+      .orderBy(desc(reels.createdAt));
+  }
+
+  async getUserLikedReels(userId: string): Promise<Reel[]> {
+    const likedReels = await db
+      .select({
+        reel: reels,
+      })
+      .from(reelLikes)
+      .innerJoin(reels, eq(reelLikes.reelId, reels.id))
+      .where(eq(reelLikes.userId, userId))
+      .orderBy(desc(reelLikes.createdAt));
+    
+    return likedReels.map(item => item.reel);
+  }
+
+  async getUserMentions(userId: string): Promise<(ReelMention & { reel?: Reel; mentioner?: User })[]> {
+    const mentions = await db
+      .select({
+        mention: reelMentions,
+        reel: reels,
+        mentioner: users,
+      })
+      .from(reelMentions)
+      .leftJoin(reels, eq(reelMentions.reelId, reels.id))
+      .leftJoin(users, eq(reelMentions.mentionerUserId, users.id))
+      .where(eq(reelMentions.mentionedUserId, userId))
+      .orderBy(desc(reelMentions.createdAt));
+    
+    return mentions.map(item => ({
+      ...item.mention,
+      reel: item.reel || undefined,
+      mentioner: item.mentioner || undefined,
+    }));
+  }
+
+  async getReelLikesByReelId(reelId: string): Promise<ReelLike[]> {
+    return await db
+      .select()
+      .from(reelLikes)
+      .where(eq(reelLikes.reelId, reelId))
+      .orderBy(desc(reelLikes.createdAt));
   }
 }
 
