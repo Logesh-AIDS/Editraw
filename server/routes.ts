@@ -63,6 +63,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update user profile
+  app.post('/api/users/update-profile', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { firstName, lastName, bio, specialties } = req.body;
+
+      // Get current user
+      const currentUser = await storage.getUser(userId);
+      if (!currentUser) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Update basic user info
+      await storage.upsertUser({
+        id: userId,
+        email: currentUser.email,
+        firstName: firstName || currentUser.firstName,
+        lastName: lastName || currentUser.lastName,
+        profileImageUrl: currentUser.profileImageUrl,
+        role: currentUser.role,
+      });
+
+      // Update editor profile if user is an editor
+      if (currentUser.role === 'editor') {
+        const existingProfile = await storage.getEditorProfile(userId);
+        
+        if (existingProfile) {
+          await storage.updateEditorProfile(userId, {
+            bio,
+            specialties,
+          });
+        } else {
+          await storage.createEditorProfile({
+            userId,
+            bio,
+            specialties,
+          });
+        }
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
   // Price groups
   app.get('/api/groups', async (req, res) => {
     try {

@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2 } from "lucide-react";
+import { EditProfileModal } from "@/components/edit-profile-modal";
 
 export default function Profile() {
   const { user } = useAuth();
+  const [showEditModal, setShowEditModal] = useState(false);
 
   if (!user) {
     return <div>Loading...</div>;
@@ -12,6 +15,8 @@ export default function Profile() {
 
   const userName = (user as any).firstName || "User Name";
   const userHandle = `${(user as any).firstName || "user"}_${(user as any).lastName || "name"}`.toLowerCase();
+  const bio = (user as any).editorProfile?.bio || "";
+  const specialties = (user as any).editorProfile?.specialties || [];
 
   return (
     <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
@@ -22,7 +27,11 @@ export default function Profile() {
             <span className="text-red-500">🎬</span>
           </div>
           <div className="flex items-center gap-4">
-            <button data-testid="button-add" className="p-1">
+            <button 
+              data-testid="button-add" 
+              className="p-1"
+              onClick={() => {}}
+            >
               <Plus className="w-6 h-6" />
             </button>
             <button data-testid="button-menu" className="p-1">
@@ -58,6 +67,22 @@ export default function Profile() {
 
           <div className="mb-4">
             <div className="font-semibold mb-1" data-testid="text-display-name">{userName}</div>
+            {bio && (
+              <p className="text-sm text-gray-300 mb-2" data-testid="text-bio">{bio}</p>
+            )}
+            {specialties.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {specialties.map((tag: string, index: number) => (
+                  <span 
+                    key={index}
+                    className="px-2 py-0.5 text-xs bg-[#363636] rounded-full text-gray-300"
+                    data-testid={`tag-${index}`}
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -65,6 +90,7 @@ export default function Profile() {
               variant="secondary" 
               className="flex-1 bg-[#363636] hover:bg-[#404040] text-white border-0 rounded-lg"
               data-testid="button-edit-profile"
+              onClick={() => setShowEditModal(true)}
             >
               Edit Profile
             </Button>
@@ -110,6 +136,12 @@ export default function Profile() {
           </Button>
         </div>
       </div>
+
+      <EditProfileModal 
+        isOpen={showEditModal}
+        onClose={() => setShowEditModal(false)}
+        user={user}
+      />
     </div>
   );
 }
