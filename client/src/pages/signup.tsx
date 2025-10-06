@@ -147,10 +147,8 @@ export default function Signup() {
 
               <div className="text-center text-sm">
                 <span className="text-muted-foreground">Already have an account? </span>
-                <Link href="/login">
-                  <a className="text-primary hover:underline" data-testid="link-login">
-                    Sign In
-                  </a>
+                <Link href="/login" className="text-primary hover:underline" data-testid="link-login">
+                  Sign In
                 </Link>
               </div>
             </form>

@@ -120,10 +120,8 @@ export default function Login() {
 
               <div className="text-center text-sm">
                 <span className="text-muted-foreground">Don't have an account? </span>
-                <Link href="/signup">
-                  <a className="text-primary hover:underline" data-testid="link-signup">
-                    Get Started
-                  </a>
+                <Link href="/signup" className="text-primary hover:underline" data-testid="link-signup">
+                  Get Started
                 </Link>
               </div>
             </form>
