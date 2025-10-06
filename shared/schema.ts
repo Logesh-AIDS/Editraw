@@ -39,7 +39,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: userRoleEnum("role").notNull().default('client'),
+  role: userRoleEnum("role"),
   anonymousName: varchar("anonymous_name"),
   phone: varchar("phone"),
   instagram: varchar("instagram"),
