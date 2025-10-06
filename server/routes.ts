@@ -547,6 +547,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get('/api/users/:userId/reels', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const reels = await storage.getUserReels(userId);
+      res.json(reels);
+    } catch (error) {
+      console.error("Error fetching user reels:", error);
+      res.status(500).json({ message: "Failed to fetch reels" });
+    }
+  });
+
+  app.get('/api/users/:userId/liked-reels', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const reels = await storage.getUserLikedReels(userId);
+      res.json(reels);
+    } catch (error) {
+      console.error("Error fetching liked reels:", error);
+      res.status(500).json({ message: "Failed to fetch liked reels" });
+    }
+  });
+
+  app.get('/api/users/:userId/mentions', async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const mentions = await storage.getUserMentions(userId);
+      res.json(mentions);
+    } catch (error) {
+      console.error("Error fetching mentions:", error);
+      res.status(500).json({ message: "Failed to fetch mentions" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   // WebSocket server for real-time messaging
