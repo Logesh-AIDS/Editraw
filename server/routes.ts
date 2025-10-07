@@ -5,6 +5,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated, hashPassword, comparePassword } from "./auth";
 import { insertProjectSchema, insertBidSchema, insertMessageSchema } from "@shared/schema";
 import { z } from "zod";
+import { isAdmin } from "./adminUtils";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -297,6 +298,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Price groups
+  app.post('/api/groups', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const user = await storage.getUser(userId);
+      
+      if (!isAdmin(user)) {
+        return res.status(403).json({ message: "Only admins can create groups" });
+      }
+      
+      // Validate request body
+      const createSchema = z.object({
+        name: z.string().min(1, "Group name is required").max(100),
+        description: z.string().max(500).optional(),
+        color: z.string().optional(),
+        icon: z.string().optional(),
+      });
+      
+      const validated = createSchema.parse(req.body);
+      
+      // Create the group
+      const group = await storage.createPriceGroup({
+        ...validated,
+        createdBy: userId,
+      });
+      
+      // Broadcast group creation
+      if (wss) {
+        broadcast({
+          type: "group_created",
+          group,
+        });
+      }
+      
+      res.json(group);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid request data", errors: error.errors });
+      }
+      console.error("Error creating group:", error);
+      res.status(500).json({ message: "Failed to create group" });
+    }
+  });
+
   app.get('/api/groups', async (req, res) => {
     try {
       const groups = await storage.getAllPriceGroups();
@@ -328,12 +372,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Get user to check if they are admin
       const user = await storage.getUser(userId);
-      if (!user || user.role !== 'admin') {
+      if (!isAdmin(user)) {
         return res.status(403).json({ message: "Only admins can update groups" });
       }
       
       // Validate request body
       const updateSchema = z.object({
+        name: z.string().min(1).max(100).optional(),
         description: z.string().max(500).optional(),
         logoUrl: z.string().url().optional(),
       });
@@ -342,6 +387,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Update the group
       const updated = await storage.updatePriceGroup(groupId, validated);
+      
+      // Broadcast group update
+      if (wss) {
+        broadcast({
+          type: "group_updated",
+          groupId,
+          group: updated,
+        });
+      }
       
       res.json(updated);
     } catch (error) {
@@ -470,7 +524,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { groupId, memberId } = req.params;
       
       const user = await storage.getUser(userId);
-      if (!user || user.role !== 'admin') {
+      if (!isAdmin(user)) {
         return res.status(403).json({ message: "Only admins can remove members" });
       }
       
@@ -492,6 +546,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error removing member:", error);
       res.status(500).json({ message: "Failed to remove member" });
+    }
+  });
+
+  // Admin route to view user details
+  app.get('/api/admin/users/:userId', isAuthenticated, async (req, res) => {
+    try {
+      const currentUserId = req.session.userId!;
+      const { userId } = req.params;
+      
+      const currentUser = await storage.getUser(currentUserId);
+      if (!isAdmin(currentUser)) {
+        return res.status(403).json({ message: "Only admins can view user details" });
+      }
+      
+      const user = await storage.getUser(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      
+      // Get profile based on role
+      let profile = null;
+      if (user.role === 'client') {
+        profile = await storage.getClientProfile(userId);
+      } else if (user.role === 'editor') {
+        profile = await storage.getEditorProfile(userId);
+      }
+      
+      // Return full user details (excluding password)
+      const { password: _, ...userWithoutPassword } = user;
+      res.json({
+        ...userWithoutPassword,
+        profile,
+      });
+    } catch (error) {
+      console.error("Error fetching user details:", error);
+      res.status(500).json({ message: "Failed to fetch user details" });
     }
   });
 
