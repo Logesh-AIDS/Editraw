@@ -13,10 +13,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Auth routes
   app.post('/api/auth/signup', async (req, res) => {
     try {
-      const { username, email, password, role, mobile, editorTypeNeeded, editingTypes } = req.body;
+      const { email, password, role, mobile, editorTypeNeeded, editingTypes } = req.body;
 
-      if (!username || !email || !password) {
-        return res.status(400).json({ message: "Username, email and password are required" });
+      // Validate required fields
+      if (!email || !password || !role) {
+        return res.status(400).json({ message: "Email, password, and role are required" });
+      }
+
+      if (role !== 'client' && role !== 'editor') {
+        return res.status(400).json({ message: "Role must be either 'client' or 'editor'" });
       }
 
       // Check if email already exists
@@ -25,11 +30,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Email already registered" });
       }
 
-      // Check if username already exists
-      const existingUsername = await storage.getUserByUsername(username);
-      if (existingUsername) {
-        return res.status(400).json({ message: "Username already taken" });
-      }
+      // Auto-generate username based on role
+      const allUsers = await storage.getAllUsers();
+      const usersOfRole = allUsers.filter(u => u.role === role);
+      const nextNumber = usersOfRole.length + 1;
+      const username = role === 'client' 
+        ? `Client#${nextNumber.toString().padStart(4, '0')}`
+        : `Editor#${nextNumber.toString().padStart(4, '0')}`;
+
+      // Generate anonymous name for clients
+      const anonymousName = role === 'client' 
+        ? `Anonymous#${Math.floor(Math.random() * 10000).toString().padStart(4, '0')}`
+        : username;
 
       // Hash password and create user
       const hashedPassword = await hashPassword(password);
@@ -37,9 +49,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         username,
         email,
         password: hashedPassword,
-        role: role || null,
+        role,
         phone: mobile || null,
-        anonymousName: username,
+        anonymousName,
       });
 
       // Create profile based on role
