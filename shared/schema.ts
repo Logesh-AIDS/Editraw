@@ -78,12 +78,13 @@ export const editorProfiles = pgTable("editor_profiles", {
 export const priceGroups = pgTable("price_groups", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: varchar("name").notNull(),
-  minBudget: decimal("min_budget", { precision: 10, scale: 2 }).notNull(),
+  minBudget: decimal("min_budget", { precision: 10, scale: 2 }),
   maxBudget: decimal("max_budget", { precision: 10, scale: 2 }),
   description: text("description"),
-  color: varchar("color").notNull(),
-  icon: varchar("icon").notNull(),
+  color: varchar("color").default('blue'),
+  icon: varchar("icon").default('fas fa-users'),
   logoUrl: varchar("logo_url"),
+  createdBy: varchar("created_by").references(() => users.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -222,7 +223,11 @@ export const editorProfilesRelations = relations(editorProfiles, ({ one }) => ({
   }),
 }));
 
-export const priceGroupsRelations = relations(priceGroups, ({ many }) => ({
+export const priceGroupsRelations = relations(priceGroups, ({ one, many }) => ({
+  creator: one(users, {
+    fields: [priceGroups.createdBy],
+    references: [users.id],
+  }),
   memberships: many(groupMemberships),
   projects: many(projects),
   messages: many(messages),

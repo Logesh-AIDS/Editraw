@@ -89,14 +89,50 @@ async function initializeDatabase() {
       CREATE TABLE IF NOT EXISTS price_groups (
         id VARCHAR PRIMARY KEY DEFAULT gen_random_uuid(),
         name VARCHAR NOT NULL,
-        min_budget DECIMAL(10, 2) NOT NULL,
+        min_budget DECIMAL(10, 2),
         max_budget DECIMAL(10, 2),
         description TEXT,
-        color VARCHAR NOT NULL,
-        icon VARCHAR NOT NULL,
+        color VARCHAR DEFAULT 'blue',
+        icon VARCHAR DEFAULT 'fas fa-users',
         logo_url VARCHAR,
+        created_by VARCHAR REFERENCES users(id),
         created_at TIMESTAMP DEFAULT NOW()
       );
+    `);
+
+    await db.execute(sql`
+      DO $$ 
+      BEGIN
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name = 'price_groups' AND column_name = 'created_by'
+        ) THEN
+          ALTER TABLE price_groups ADD COLUMN created_by VARCHAR REFERENCES users(id);
+        END IF;
+        
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name = 'price_groups' AND column_name = 'min_budget' AND is_nullable = 'NO'
+        ) THEN
+          ALTER TABLE price_groups ALTER COLUMN min_budget DROP NOT NULL;
+        END IF;
+        
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name = 'price_groups' AND column_name = 'color' AND is_nullable = 'NO'
+        ) THEN
+          ALTER TABLE price_groups ALTER COLUMN color DROP NOT NULL;
+          ALTER TABLE price_groups ALTER COLUMN color SET DEFAULT 'blue';
+        END IF;
+        
+        IF EXISTS (
+          SELECT 1 FROM information_schema.columns 
+          WHERE table_name = 'price_groups' AND column_name = 'icon' AND is_nullable = 'NO'
+        ) THEN
+          ALTER TABLE price_groups ALTER COLUMN icon DROP NOT NULL;
+          ALTER TABLE price_groups ALTER COLUMN icon SET DEFAULT 'fas fa-users';
+        END IF;
+      END $$;
     `);
 
     await db.execute(sql`
