@@ -49,6 +49,7 @@ export interface IStorage {
   // Client profile operations
   getClientProfile(userId: string): Promise<ClientProfile | undefined>;
   createClientProfile(profile: InsertClientProfile): Promise<ClientProfile>;
+  updateClientProfile(userId: string, updates: Partial<InsertClientProfile>): Promise<ClientProfile>;
   
   // Editor profile operations
   getEditorProfile(userId: string): Promise<EditorProfile | undefined>;
@@ -157,6 +158,15 @@ export class DatabaseStorage implements IStorage {
       .values(profile)
       .returning();
     return created;
+  }
+
+  async updateClientProfile(userId: string, updates: Partial<InsertClientProfile>): Promise<ClientProfile> {
+    const [updated] = await db
+      .update(clientProfiles)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(clientProfiles.userId, userId))
+      .returning();
+    return updated;
   }
 
   // Editor profile operations
@@ -517,6 +527,18 @@ export class MemStorage implements IStorage {
     return created;
   }
 
+  async updateClientProfile(userId: string, updates: Partial<InsertClientProfile>): Promise<ClientProfile> {
+    const existing = await this.getClientProfile(userId);
+    if (!existing) throw new Error('Profile not found');
+    const updated: ClientProfile = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date(),
+    };
+    this.clientProfiles.set(existing.id, updated);
+    return updated;
+  }
+
   async getEditorProfile(userId: string): Promise<EditorProfile | undefined> {
     return Array.from(this.editorProfiles.values()).find(p => p.userId === userId);
   }
@@ -810,4 +832,4 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

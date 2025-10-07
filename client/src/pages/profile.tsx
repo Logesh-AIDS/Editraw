@@ -3,8 +3,9 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, TrendingUp, Heart } from "lucide-react";
+import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare } from "lucide-react";
 import { EditProfileModal } from "@/components/edit-profile-modal";
+import { Card } from "@/components/ui/card";
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
@@ -20,14 +21,14 @@ export default function Profile() {
   const isAdmin = (user as any).role === 'admin';
   const anonymousName = (user as any).anonymousName || "Anonymous User";
   const displayName = isAdmin ? ((user as any).firstName || "User Name") : anonymousName;
-  const userHandle = (user as any).anonymousName || `${(user as any).firstName || "user"}_${(user as any).lastName || "name"}`.toLowerCase();
   const userRole = (user as any).role;
-  const bio = (user as any).editorProfile?.bio || "";
+  const bio = (user as any).editorProfile?.bio || (user as any).clientProfile?.editPreferences || "";
   const specialties = (user as any).editorProfile?.specialties || [];
   const editorProfile = (user as any).editorProfile;
   const clientProfile = (user as any).clientProfile;
 
   const isEditor = userRole === 'editor';
+  const isClient = userRole === 'client';
 
   const userId = (user as any).id;
 
@@ -246,18 +247,171 @@ export default function Profile() {
     }
   };
 
+  // CLIENT PROFILE - WhatsApp-like minimal layout
+  if (isClient) {
+    return (
+      <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
+        <div className="max-w-2xl mx-auto">
+          {/* Header */}
+          <div className="bg-[#262626] px-4 py-4 flex items-center justify-between border-b border-[#363636]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-lg" data-testid="text-username">Profile</span>
+            </div>
+            <button data-testid="button-menu" className="p-1">
+              <Menu className="w-6 h-6" />
+            </button>
+          </div>
+
+          {/* Profile Section - WhatsApp Style */}
+          <div className="px-6 py-8">
+            <div className="flex flex-col items-center text-center mb-8">
+              {/* Avatar */}
+              <Avatar className="w-32 h-32 mb-4 border-4 border-[#363636]" data-testid="avatar-profile">
+                <AvatarImage src={(user as any).profileImageUrl} />
+                <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-500 text-white text-5xl font-bold">
+                  {anonymousName.charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+
+              {/* Anonymous Name */}
+              <h2 className="text-2xl font-semibold mb-1" data-testid="text-display-name">{anonymousName}</h2>
+              <p className="text-sm text-gray-400 mb-4">Client</p>
+
+              {/* Bio/Preferences */}
+              {(bio || clientProfile?.editorTypeNeeded) && (
+                <div className="w-full max-w-md">
+                  <Card className="bg-[#262626] border-[#363636] p-4 mb-4">
+                    {bio && (
+                      <p className="text-sm text-gray-300 mb-3" data-testid="text-bio">{bio}</p>
+                    )}
+                    {clientProfile?.editorTypeNeeded && (
+                      <div className="text-sm">
+                        <span className="text-gray-400">Looking for: </span>
+                        <span className="text-purple-400 font-medium">{clientProfile.editorTypeNeeded}</span>
+                      </div>
+                    )}
+                  </Card>
+                </div>
+              )}
+
+              {/* Admin Only Section - Shows real contact details */}
+              {isAdmin && (
+                <div className="w-full max-w-md">
+                  <Card className="bg-yellow-900/20 border-yellow-600/30 p-4 mb-4">
+                    <p className="text-xs text-yellow-400 font-semibold mb-3">Admin Only - Personal Details</p>
+                    <div className="space-y-2 text-left">
+                      {((user as any).firstName || (user as any).lastName) && (
+                        <p className="text-sm text-gray-300" data-testid="text-real-name">
+                          <span className="text-gray-400">Real Name:</span> {(user as any).firstName || ''} {(user as any).lastName || ''}
+                        </p>
+                      )}
+                      {(user as any).email && (
+                        <p className="text-sm text-gray-300 flex items-center gap-2" data-testid="text-email">
+                          <Mail className="w-4 h-4 text-gray-400" />
+                          <span className="text-gray-400">Email:</span> {(user as any).email}
+                        </p>
+                      )}
+                      {(user as any).phone && (
+                        <p className="text-sm text-gray-300 flex items-center gap-2" data-testid="text-phone">
+                          <Phone className="w-4 h-4 text-gray-400" />
+                          <span className="text-gray-400">Phone:</span> {(user as any).phone}
+                        </p>
+                      )}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 w-full max-w-md">
+                <Button 
+                  variant="secondary" 
+                  className="flex-1 bg-[#363636] hover:bg-[#404040] text-white border-0 rounded-lg"
+                  data-testid="button-edit-profile"
+                  onClick={() => setShowEditModal(true)}
+                >
+                  Edit Profile
+                </Button>
+                <Button 
+                  variant="secondary"
+                  className="bg-[#363636] hover:bg-[#404040] text-white border-0 rounded-lg px-4"
+                  data-testid="button-share-profile"
+                >
+                  <UserCircle2 className="w-5 h-5" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Info Cards */}
+            <div className="space-y-3 max-w-md mx-auto mb-6">
+              <Card className="bg-[#262626] border-[#363636] p-4 flex items-center gap-4">
+                <div className="w-12 h-12 bg-purple-500/20 rounded-full flex items-center justify-center">
+                  <MessageSquare className="w-6 h-6 text-purple-400" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Active Projects</p>
+                  <p className="text-2xl font-bold">0</p>
+                </div>
+              </Card>
+
+              <Card className="bg-[#262626] border-[#363636] p-4 flex items-center gap-4">
+                <div className="w-12 h-12 bg-blue-500/20 rounded-full flex items-center justify-center">
+                  <BookmarkIcon className="w-6 h-6 text-blue-400" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">Saved Editors</p>
+                  <p className="text-2xl font-bold">0</p>
+                </div>
+              </Card>
+            </div>
+
+            {/* Logout */}
+            <div className="text-center pt-4">
+              <Button 
+                onClick={async () => {
+                  try {
+                    await fetch('/api/auth/logout', {
+                      method: 'POST',
+                      credentials: 'include',
+                    });
+                    window.location.href = '/';
+                  } catch (error) {
+                    console.error('Logout failed:', error);
+                    window.location.href = '/';
+                  }
+                }}
+                variant="ghost"
+                className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
+                data-testid="button-logout"
+              >
+                Sign Out
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <EditProfileModal 
+          isOpen={showEditModal}
+          onClose={() => setShowEditModal(false)}
+          user={user}
+        />
+      </div>
+    );
+  }
+
+  // EDITOR PROFILE - Instagram-like professional layout
   return (
     <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
       <div className="max-w-2xl mx-auto">
         <div className="bg-[#262626] px-4 py-3 flex items-center justify-between border-b border-[#363636]">
           <div className="flex items-center gap-2">
-            <span className="font-semibold" data-testid="text-username">{userHandle}</span>
+            <span className="font-semibold" data-testid="text-username">
+              {(user as any).firstName || anonymousName}
+            </span>
             <span className="text-red-500">🎬</span>
-            {isEditor && (
-              <span className="text-xs bg-purple-600 px-2 py-0.5 rounded-full" data-testid="badge-editor">
-                Editor
-              </span>
-            )}
+            <span className="text-xs bg-purple-600 px-2 py-0.5 rounded-full" data-testid="badge-editor">
+              Editor
+            </span>
           </div>
           <div className="flex items-center gap-4">
             <button 
@@ -275,54 +429,37 @@ export default function Profile() {
 
         <div className="px-4 pt-4 pb-6">
           <div className="flex items-start gap-6 mb-4">
-            <Avatar className="w-20 h-20 border-2 border-gray-600" data-testid="avatar-profile">
+            <Avatar className="w-20 h-20 border-2 border-purple-500" data-testid="avatar-profile">
               <AvatarImage src={(user as any).profileImageUrl} />
-              <AvatarFallback className="bg-gray-700 text-white text-2xl">
-                {displayName.charAt(0).toUpperCase()}
+              <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-500 text-white text-2xl font-bold">
+                {((user as any).firstName || anonymousName).charAt(0).toUpperCase()}
               </AvatarFallback>
             </Avatar>
 
             <div className="flex-1 flex justify-around items-center">
-              {isEditor ? (
-                <>
-                  <div className="text-center" data-testid="stat-projects">
-                    <div className="font-semibold text-lg">{editorProfile?.totalProjects || 0}</div>
-                    <div className="text-sm text-gray-400">Projects</div>
-                  </div>
-                  <div className="text-center" data-testid="stat-rating">
-                    <div className="font-semibold text-lg flex items-center justify-center gap-1">
-                      {editorProfile?.rating || '0.00'}
-                      <Star className="w-4 h-4 text-yellow-500" />
-                    </div>
-                    <div className="text-sm text-gray-400">Rating</div>
-                  </div>
-                  <div className="text-center" data-testid="stat-completion">
-                    <div className="font-semibold text-lg">{editorProfile?.completionRate || '0'}%</div>
-                    <div className="text-sm text-gray-400">Completion</div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-center" data-testid="stat-projects">
-                    <div className="font-semibold text-lg">0</div>
-                    <div className="text-sm text-gray-400">Projects</div>
-                  </div>
-                  <div className="text-center" data-testid="stat-groups">
-                    <div className="font-semibold text-lg">0</div>
-                    <div className="text-sm text-gray-400">Groups</div>
-                  </div>
-                  <div className="text-center" data-testid="stat-saved">
-                    <div className="font-semibold text-lg">0</div>
-                    <div className="text-sm text-gray-400">Saved</div>
-                  </div>
-                </>
-              )}
+              <div className="text-center" data-testid="stat-projects">
+                <div className="font-semibold text-lg">{editorProfile?.totalProjects || 0}</div>
+                <div className="text-sm text-gray-400">Projects</div>
+              </div>
+              <div className="text-center" data-testid="stat-rating">
+                <div className="font-semibold text-lg flex items-center justify-center gap-1">
+                  {editorProfile?.rating || '0.00'}
+                  <Star className="w-4 h-4 text-yellow-500" />
+                </div>
+                <div className="text-sm text-gray-400">Rating</div>
+              </div>
+              <div className="text-center" data-testid="stat-completion">
+                <div className="font-semibold text-lg">{editorProfile?.completionRate || '0'}%</div>
+                <div className="text-sm text-gray-400">Completion</div>
+              </div>
             </div>
           </div>
 
           <div className="mb-4">
-            <div className="font-semibold mb-1" data-testid="text-display-name">{displayName}</div>
-            {isEditor && editorProfile?.title && (
+            <div className="font-semibold mb-1" data-testid="text-display-name">
+              {(user as any).firstName || anonymousName} {(user as any).lastName || ''}
+            </div>
+            {editorProfile?.title && (
               <p className="text-sm text-purple-400 mb-1" data-testid="text-title">{editorProfile.title}</p>
             )}
             {bio && (
@@ -333,7 +470,7 @@ export default function Profile() {
                 {specialties.map((tag: string, index: number) => (
                   <span 
                     key={index}
-                    className="px-2 py-0.5 text-xs bg-[#363636] rounded-full text-gray-300"
+                    className="px-3 py-1 text-xs bg-purple-600/30 border border-purple-500/50 rounded-full text-purple-300"
                     data-testid={`tag-${index}`}
                   >
                     {tag}
@@ -343,8 +480,8 @@ export default function Profile() {
             )}
             
             {isAdmin && (
-              <div className="mt-3 p-3 bg-[#363636] rounded-lg space-y-1">
-                <p className="text-xs text-yellow-400 font-semibold mb-2">Admin Only - Personal Details</p>
+              <div className="mt-3 p-3 bg-yellow-900/20 border border-yellow-600/30 rounded-lg space-y-1">
+                <p className="text-xs text-yellow-400 font-semibold mb-2">Admin Only - Contact Details</p>
                 {(user as any).phone && (
                   <p className="text-xs text-gray-300" data-testid="text-phone">
                     <span className="text-gray-400">Phone:</span> {(user as any).phone}
@@ -360,11 +497,6 @@ export default function Profile() {
                     <span className="text-gray-400">Email:</span> {(user as any).email}
                   </p>
                 )}
-                {userRole === 'client' && clientProfile?.editPreferences && (
-                  <p className="text-xs text-gray-300" data-testid="text-edit-preferences">
-                    <span className="text-gray-400">Looking for:</span> {clientProfile.editPreferences}
-                  </p>
-                )}
               </div>
             )}
           </div>
@@ -372,7 +504,7 @@ export default function Profile() {
           <div className="flex gap-2">
             <Button 
               variant="secondary" 
-              className="flex-1 bg-[#363636] hover:bg-[#404040] text-white border-0 rounded-lg"
+              className="flex-1 bg-purple-600 hover:bg-purple-700 text-white border-0 rounded-lg font-medium"
               data-testid="button-edit-profile"
               onClick={() => setShowEditModal(true)}
             >
@@ -390,67 +522,33 @@ export default function Profile() {
 
         <div className="border-t border-[#363636]">
           <div className="flex">
-            {isEditor ? (
-              <>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'portfolio' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('portfolio')}
-                  data-testid="tab-portfolio"
-                >
-                  <Grid3x3 className="w-6 h-6 mx-auto" />
-                </button>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'liked' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('liked')}
-                  data-testid="tab-reviews"
-                >
-                  <Star className="w-6 h-6 mx-auto" />
-                </button>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'mentions' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('mentions')}
-                  data-testid="tab-achievements"
-                >
-                  <Award className="w-6 h-6 mx-auto" />
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'portfolio' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('portfolio')}
-                  data-testid="tab-projects"
-                >
-                  <Grid3x3 className="w-6 h-6 mx-auto" />
-                </button>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'liked' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('liked')}
-                  data-testid="tab-saved"
-                >
-                  <BookmarkIcon className="w-6 h-6 mx-auto" />
-                </button>
-                <button
-                  className={`flex-1 py-3 border-t ${
-                    activeTab === 'mentions' ? 'border-white' : 'border-transparent text-gray-500'
-                  }`}
-                  onClick={() => setActiveTab('mentions')}
-                  data-testid="tab-groups"
-                >
-                  <UserCircle2 className="w-6 h-6 mx-auto" />
-                </button>
-              </>
-            )}
+            <button
+              className={`flex-1 py-3 border-t ${
+                activeTab === 'portfolio' ? 'border-purple-500' : 'border-transparent text-gray-500'
+              }`}
+              onClick={() => setActiveTab('portfolio')}
+              data-testid="tab-portfolio"
+            >
+              <Grid3x3 className="w-6 h-6 mx-auto" />
+            </button>
+            <button
+              className={`flex-1 py-3 border-t ${
+                activeTab === 'liked' ? 'border-purple-500' : 'border-transparent text-gray-500'
+              }`}
+              onClick={() => setActiveTab('liked')}
+              data-testid="tab-reviews"
+            >
+              <Star className="w-6 h-6 mx-auto" />
+            </button>
+            <button
+              className={`flex-1 py-3 border-t ${
+                activeTab === 'mentions' ? 'border-purple-500' : 'border-transparent text-gray-500'
+              }`}
+              onClick={() => setActiveTab('mentions')}
+              data-testid="tab-achievements"
+            >
+              <Award className="w-6 h-6 mx-auto" />
+            </button>
           </div>
         </div>
 

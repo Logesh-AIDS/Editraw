@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -13,10 +14,28 @@ interface EditProfileModalProps {
   user: any;
 }
 
+const EDITOR_TYPES = [
+  { value: "cinematic", label: "Cinematic" },
+  { value: "reels", label: "Reels" },
+  { value: "vlog", label: "Vlog" },
+  { value: "wedding", label: "Wedding" },
+  { value: "corporate", label: "Corporate" },
+  { value: "short-form", label: "Short Form" },
+  { value: "documentary", label: "Documentary" },
+  { value: "music-video", label: "Music Video" },
+];
+
 export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProps) {
   const { toast } = useToast();
   const isEditor = user?.role === 'editor';
+  const isClient = user?.role === 'client';
   
+  // Client fields
+  const [anonymousName, setAnonymousName] = useState(user?.anonymousName || "");
+  const [clientBio, setClientBio] = useState(user?.clientProfile?.editPreferences || "");
+  const [editorTypeNeeded, setEditorTypeNeeded] = useState(user?.clientProfile?.editorTypeNeeded || "");
+  
+  // Editor fields
   const [firstName, setFirstName] = useState(user?.firstName || "");
   const [lastName, setLastName] = useState(user?.lastName || "");
   const [title, setTitle] = useState(user?.editorProfile?.title || "");
@@ -24,6 +43,7 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
   const [specialties, setSpecialties] = useState(
     user?.editorProfile?.specialties?.join(", ") || ""
   );
+  
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -31,20 +51,31 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
     setIsSubmitting(true);
 
     try {
-      const payload: any = {
-        firstName,
-        lastName,
-      };
+      let payload: any = {};
 
-      if (isEditor) {
+      if (isClient) {
+        // Client profile update
+        payload = {
+          anonymousName,
+          clientProfile: {
+            editPreferences: clientBio,
+            editorTypeNeeded,
+          }
+        };
+      } else if (isEditor) {
+        // Editor profile update
         const specialtiesArray = specialties
           .split(",")
           .map((s: string) => s.trim())
           .filter((s: string) => s.length > 0);
 
-        payload.bio = bio;
-        payload.specialties = specialtiesArray;
-        payload.title = title;
+        payload = {
+          firstName,
+          lastName,
+          bio,
+          specialties: specialtiesArray,
+          title,
+        };
       }
 
       await apiRequest("POST", "/api/users/update-profile", payload);
@@ -72,34 +103,98 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="bg-[#262626] border-[#363636] text-white max-w-md" data-testid="dialog-edit-profile">
         <DialogHeader>
-          <DialogTitle className="text-xl">Edit Profile</DialogTitle>
+          <DialogTitle className="text-xl">
+            {isClient ? "Edit Client Profile" : "Edit Editor Profile"}
+          </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="firstName" className="text-gray-300">First Name</Label>
-            <Input
-              id="firstName"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className="bg-[#363636] border-[#404040] text-white"
-              data-testid="input-firstname"
-            />
-          </div>
+          {isClient && (
+            <>
+              <div className="space-y-2">
+                <Label htmlFor="anonymousName" className="text-gray-300">
+                  Anonymous Username
+                </Label>
+                <Input
+                  id="anonymousName"
+                  value={anonymousName}
+                  onChange={(e) => setAnonymousName(e.target.value)}
+                  placeholder="e.g. Client#1234"
+                  className="bg-[#363636] border-[#404040] text-white"
+                  data-testid="input-anonymous-name"
+                />
+                <p className="text-xs text-gray-400">
+                  This is your public identity. Your real details are private.
+                </p>
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="lastName" className="text-gray-300">Last Name</Label>
-            <Input
-              id="lastName"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className="bg-[#363636] border-[#404040] text-white"
-              data-testid="input-lastname"
-            />
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="clientBio" className="text-gray-300">
+                  Bio (Optional)
+                </Label>
+                <Textarea
+                  id="clientBio"
+                  value={clientBio}
+                  onChange={(e) => setClientBio(e.target.value)}
+                  placeholder="Brief description about your editing needs..."
+                  className="bg-[#363636] border-[#404040] text-white min-h-[80px]"
+                  data-testid="input-client-bio"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="editorType" className="text-gray-300">
+                  Editor Type Needed
+                </Label>
+                <Select value={editorTypeNeeded} onValueChange={setEditorTypeNeeded}>
+                  <SelectTrigger 
+                    className="bg-[#363636] border-[#404040] text-white"
+                    data-testid="select-editor-type"
+                  >
+                    <SelectValue placeholder="Select editor type" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-[#363636] border-[#404040]">
+                    {EDITOR_TYPES.map((type) => (
+                      <SelectItem 
+                        key={type.value} 
+                        value={type.value}
+                        className="text-white focus:bg-[#404040] focus:text-white"
+                      >
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
+          )}
 
           {isEditor && (
             <>
+              <div className="space-y-2">
+                <Label htmlFor="firstName" className="text-gray-300">First Name</Label>
+                <Input
+                  id="firstName"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="Your first name"
+                  className="bg-[#363636] border-[#404040] text-white"
+                  data-testid="input-firstname"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="lastName" className="text-gray-300">Last Name</Label>
+                <Input
+                  id="lastName"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="Your last name"
+                  className="bg-[#363636] border-[#404040] text-white"
+                  data-testid="input-lastname"
+                />
+              </div>
+
               <div className="space-y-2">
                 <Label htmlFor="title" className="text-gray-300">Professional Title</Label>
                 <Input
@@ -118,7 +213,7 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
                   id="bio"
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Tell us about yourself..."
+                  placeholder="Tell us about your experience and skills..."
                   className="bg-[#363636] border-[#404040] text-white min-h-[100px]"
                   data-testid="input-bio"
                 />
@@ -153,7 +248,7 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
             <Button
               type="submit"
               disabled={isSubmitting}
-              className="flex-1 bg-primary hover:bg-primary/90 text-white"
+              className={`flex-1 ${isClient ? 'bg-purple-600 hover:bg-purple-700' : 'bg-primary hover:bg-primary/90'} text-white`}
               data-testid="button-save"
             >
               {isSubmitting ? "Saving..." : "Save"}

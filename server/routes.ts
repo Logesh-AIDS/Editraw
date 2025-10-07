@@ -190,7 +190,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post('/api/users/update-profile', isAuthenticated, async (req, res) => {
     try {
       const userId = req.session.userId!;
-      const { firstName, lastName, title, bio, specialties } = req.body;
+      const { firstName, lastName, title, bio, specialties, anonymousName, clientProfile } = req.body;
 
       // Get current user
       const currentUser = await storage.getUser(userId);
@@ -199,16 +199,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Update basic user info
-      await storage.upsertUser({
+      const userUpdateData: any = {
         id: userId,
         username: currentUser.username,
         email: currentUser.email,
         password: currentUser.password,
-        firstName: firstName || currentUser.firstName,
-        lastName: lastName || currentUser.lastName,
         profileImageUrl: currentUser.profileImageUrl,
         role: currentUser.role,
-      });
+      };
+
+      // Update fields based on role
+      if (currentUser.role === 'client') {
+        // For clients, update anonymous name
+        if (anonymousName !== undefined) {
+          userUpdateData.anonymousName = anonymousName;
+        }
+        // Keep existing values for other fields
+        userUpdateData.firstName = currentUser.firstName;
+        userUpdateData.lastName = currentUser.lastName;
+        userUpdateData.anonymousName = anonymousName || currentUser.anonymousName;
+      } else if (currentUser.role === 'editor') {
+        // For editors, update first and last name
+        userUpdateData.firstName = firstName !== undefined ? firstName : currentUser.firstName;
+        userUpdateData.lastName = lastName !== undefined ? lastName : currentUser.lastName;
+        userUpdateData.anonymousName = currentUser.anonymousName;
+      }
+
+      await storage.upsertUser(userUpdateData);
+
+      // Update client profile if user is a client
+      if (currentUser.role === 'client' && clientProfile) {
+        const existingProfile = await storage.getClientProfile(userId);
+        
+        if (existingProfile) {
+          await storage.updateClientProfile(userId, {
+            editPreferences: clientProfile.editPreferences,
+            editorTypeNeeded: clientProfile.editorTypeNeeded,
+          });
+        } else {
+          await storage.createClientProfile({
+            userId,
+            editPreferences: clientProfile.editPreferences,
+            editorTypeNeeded: clientProfile.editorTypeNeeded,
+          });
+        }
+      }
 
       // Update editor profile if user is an editor
       if (currentUser.role === 'editor') {
