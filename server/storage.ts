@@ -624,12 +624,13 @@ export class MemStorage implements IStorage {
     const created: PriceGroup = {
       id,
       name: group.name,
-      minBudget: group.minBudget,
+      minBudget: group.minBudget || null,
       maxBudget: group.maxBudget || null,
       description: group.description || null,
-      color: group.color,
-      icon: group.icon,
+      color: group.color || null,
+      icon: group.icon || null,
       logoUrl: group.logoUrl || null,
+      createdBy: group.createdBy || null,
       createdAt: now,
     };
     this.priceGroups.set(id, created);
@@ -642,12 +643,13 @@ export class MemStorage implements IStorage {
     const updated: PriceGroup = {
       ...existing,
       name: updates.name || existing.name,
-      minBudget: updates.minBudget || existing.minBudget,
+      minBudget: updates.minBudget !== undefined ? updates.minBudget : existing.minBudget,
       maxBudget: updates.maxBudget !== undefined ? updates.maxBudget : existing.maxBudget,
       description: updates.description !== undefined ? updates.description : existing.description,
-      color: updates.color || existing.color,
-      icon: updates.icon || existing.icon,
+      color: updates.color !== undefined ? updates.color : existing.color,
+      icon: updates.icon !== undefined ? updates.icon : existing.icon,
       logoUrl: updates.logoUrl !== undefined ? updates.logoUrl : existing.logoUrl,
+      createdBy: updates.createdBy !== undefined ? updates.createdBy : existing.createdBy,
     };
     this.priceGroups.set(id, updated);
     return updated;
