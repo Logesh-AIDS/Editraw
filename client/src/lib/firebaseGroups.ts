@@ -82,18 +82,32 @@ export const deleteGroup = async (groupId: string): Promise<void> => {
 };
 
 export const onGroupsChange = (callback: (groups: FirebaseGroup[]) => void): (() => void) => {
-  return onSnapshot(collection(db, 'groups'), (snapshot) => {
-    const groups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseGroup));
-    callback(groups);
-  });
+  return onSnapshot(
+    collection(db, 'groups'),
+    (snapshot) => {
+      const groups = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseGroup));
+      callback(groups);
+    },
+    (error) => {
+      console.error('Error listening to groups:', error);
+      callback([]);
+    }
+  );
 };
 
 export const onGroupChange = (groupId: string, callback: (group: FirebaseGroup | null) => void): (() => void) => {
-  return onSnapshot(doc(db, 'groups', groupId), (snapshot) => {
-    if (snapshot.exists()) {
-      callback({ id: snapshot.id, ...snapshot.data() } as FirebaseGroup);
-    } else {
+  return onSnapshot(
+    doc(db, 'groups', groupId),
+    (snapshot) => {
+      if (snapshot.exists()) {
+        callback({ id: snapshot.id, ...snapshot.data() } as FirebaseGroup);
+      } else {
+        callback(null);
+      }
+    },
+    (error) => {
+      console.error('Error listening to group:', error);
       callback(null);
     }
-  });
+  );
 };
