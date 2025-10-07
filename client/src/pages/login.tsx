@@ -8,10 +8,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Link, useLocation } from "wouter";
+import { signIn } from "@/lib/firebaseAuth";
 
 const loginSchema = z.object({
-  emailOrUsername: z.string().min(1, "Username or email is required"),
-  password: z.string().min(1, "Password is required"),
+  email: z.string().email("Please enter a valid email"),
+  password: z.string().min(6, "Password must be at least 6 characters"),
 });
 
 type LoginFormData = z.infer<typeof loginSchema>;
@@ -24,7 +25,7 @@ export default function Login() {
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      emailOrUsername: "",
+      email: "",
       password: "",
     },
   });
@@ -32,32 +33,14 @@ export default function Login() {
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-        credentials: "include",
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "Login failed");
-      }
-
-      const user = await response.json();
+      const user = await signIn(data.email, data.password);
 
       toast({
         title: "Success",
         description: "Logged in successfully",
       });
 
-      if (user.role === "client") {
-        setLocation("/");
-      } else if (user.role === "editor") {
-        setLocation("/profile");
-      } else {
-        setLocation("/");
-      }
+      setLocation("/");
     } catch (error: any) {
       toast({
         title: "Error",
@@ -81,15 +64,15 @@ export default function Login() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
-                name="emailOrUsername"
+                name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Username or Email</FormLabel>
+                    <FormLabel>Email</FormLabel>
                     <FormControl>
                       <Input
-                        type="text"
-                        placeholder="username or email"
-                        data-testid="input-email-or-username"
+                        type="email"
+                        placeholder="your@email.com"
+                        data-testid="input-email"
                         {...field}
                       />
                     </FormControl>
