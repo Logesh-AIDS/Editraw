@@ -1,0 +1,76 @@
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  onAuthStateChanged,
+  User as FirebaseAuthUser,
+} from 'firebase/auth';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from './firebase';
+import { FirebaseUser } from '@/types/firebase';
+
+const ADMIN_EMAIL = 'logeshalavandhan@gmail.com';
+
+export const isAdmin = (email: string | null | undefined): boolean => {
+  return email === ADMIN_EMAIL;
+};
+
+export const signUp = async (
+  email: string,
+  password: string,
+  name: string,
+  role: 'editor' | 'client',
+  additionalData?: Partial<FirebaseUser>
+): Promise<FirebaseUser> => {
+  const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+  const uid = userCredential.user.uid;
+
+  const userData: FirebaseUser = {
+    uid,
+    email,
+    name,
+    role: email === ADMIN_EMAIL ? 'admin' : role,
+    createdAt: new Date(),
+    ...additionalData,
+  };
+
+  await setDoc(doc(db, 'users', uid), userData);
+
+  return userData;
+};
+
+export const signIn = async (email: string, password: string): Promise<FirebaseUser> => {
+  const userCredential = await signInWithEmailAndPassword(auth, email, password);
+  const uid = userCredential.user.uid;
+
+  const userDoc = await getDoc(doc(db, 'users', uid));
+  if (!userDoc.exists()) {
+    throw new Error('User data not found');
+  }
+
+  return userDoc.data() as FirebaseUser;
+};
+
+export const signOut = async (): Promise<void> => {
+  await firebaseSignOut(auth);
+};
+
+export const getCurrentUser = async (authUser: FirebaseAuthUser): Promise<FirebaseUser | null> => {
+  if (!authUser) return null;
+
+  const userDoc = await getDoc(doc(db, 'users', authUser.uid));
+  if (!userDoc.exists()) return null;
+
+  return userDoc.data() as FirebaseUser;
+};
+
+export const onAuthChange = (callback: (user: FirebaseUser | null) => void): (() => void) => {
+  return onAuthStateChanged(auth, async (authUser) => {
+    if (authUser) {
+      const userData = await getCurrentUser(authUser);
+      callback(userData);
+    } else {
+      callback(null);
+    }
+  });
+};
