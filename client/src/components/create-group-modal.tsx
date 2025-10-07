@@ -4,67 +4,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
-import { isUnauthorizedError } from "@/lib/authUtils";
 
 interface CreateGroupModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onSubmit: (name: string, description: string) => Promise<void>;
 }
 
-export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
-  const { toast } = useToast();
+export function CreateGroupModal({ isOpen, onClose, onSubmit }: CreateGroupModalProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const createGroupMutation = useMutation({
-    mutationFn: async (data: { name: string; description?: string }) => {
-      const response = await apiRequest("POST", "/api/groups", data);
-      return response.json();
-    },
-    onSuccess: () => {
-      toast({
-        title: "Group Created",
-        description: "The group has been created successfully!",
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/groups"] });
-      setName("");
-      setDescription("");
-      onClose();
-    },
-    onError: (error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      toast({
-        title: "Error",
-        description: "Failed to create group. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      toast({
-        title: "Validation Error",
-        description: "Group name is required",
-        variant: "destructive",
-      });
       return;
     }
-    createGroupMutation.mutate({ name, description });
+    setIsLoading(true);
+    try {
+      await onSubmit(name, description);
+      setName("");
+      setDescription("");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -108,10 +72,10 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             </Button>
             <Button
               type="submit"
-              disabled={createGroupMutation.isPending}
+              disabled={isLoading}
               data-testid="button-create-group"
             >
-              {createGroupMutation.isPending ? "Creating..." : "Create Group"}
+              {isLoading ? "Creating..." : "Create Group"}
             </Button>
           </div>
         </form>
