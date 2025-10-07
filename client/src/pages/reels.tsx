@@ -13,6 +13,7 @@ import { Upload, Video, Trash2, ArrowLeft } from "lucide-react";
 import { FirebaseReel } from "@/types/firebase";
 import { getAllReels, uploadReel, deleteReel } from "@/lib/firebaseReels";
 import { format } from "date-fns";
+import { AuthenticatedLayout } from "@/components/authenticated-layout";
 
 export default function Reels() {
   const { user, isAdmin } = useAuth();
@@ -113,13 +114,16 @@ export default function Reels() {
 
   if (loading) {
     return (
+      <AuthenticatedLayout>
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-lg">Loading reels...</div>
       </div>
+      </AuthenticatedLayout>
     );
   }
 
   return (
+    <AuthenticatedLayout>
     <div className="min-h-screen bg-background" data-testid="page-reels">
       <div className="container mx-auto px-4 py-6 max-w-6xl">
         {/* Header */}
@@ -262,5 +266,6 @@ export default function Reels() {
         </DialogContent>
       </Dialog>
     </div>
+    </AuthenticatedLayout>
   );
 }

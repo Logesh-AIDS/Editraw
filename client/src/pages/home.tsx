@@ -9,6 +9,7 @@ import { Search, Users, Plus, MessageSquare } from "lucide-react";
 import { FirebaseGroup } from "@/types/firebase";
 import { onGroupsChange, createGroup, joinGroup, leaveGroup } from "@/lib/firebaseGroups";
 import { CreateGroupModal } from "@/components/create-group-modal";
+import { AuthenticatedLayout } from "@/components/authenticated-layout";
 
 export default function Home() {
   const { user, loading, isAdmin } = useAuth();
@@ -96,6 +97,7 @@ export default function Home() {
   const userGroups = groups.filter((group) => group.members.includes(user?.uid || ''));
 
   return (
+    <AuthenticatedLayout>
     <div className="min-h-screen bg-background" data-testid="page-home">
       <div className="container mx-auto px-4 py-6 max-w-6xl">
         {/* Header */}
@@ -241,12 +243,12 @@ export default function Home() {
           )}
         </div>
       </div>
-
       <CreateGroupModal
         isOpen={createGroupModalOpen}
         onClose={() => setCreateGroupModalOpen(false)}
         onSubmit={handleCreateGroup}
       />
     </div>
+    </AuthenticatedLayout>
   );
 }

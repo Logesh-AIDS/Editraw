@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare } from "lucide-react";
 import { EditProfileModal } from "@/components/edit-profile-modal";
 import { Card } from "@/components/ui/card";
+import { AuthenticatedLayout } from "@/components/authenticated-layout";
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
@@ -243,6 +244,7 @@ export default function Profile() {
   // CLIENT PROFILE - WhatsApp-like minimal layout
   if (isClient) {
     return (
+      <AuthenticatedLayout>
       <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
         <div className="max-w-2xl mx-auto">
           {/* Header */}
@@ -389,11 +391,13 @@ export default function Profile() {
           user={user}
         />
       </div>
+      </AuthenticatedLayout>
     );
   }
 
   // EDITOR PROFILE - Instagram-like professional layout
   return (
+    <AuthenticatedLayout>
     <div className="min-h-screen bg-[#1a1a1a] text-white" data-testid="page-profile">
       <div className="max-w-2xl mx-auto">
         <div className="bg-[#262626] px-4 py-3 flex items-center justify-between border-b border-[#363636]">
@@ -576,5 +580,6 @@ export default function Profile() {
         user={user}
       />
     </div>
+    </AuthenticatedLayout>
   );
 }
