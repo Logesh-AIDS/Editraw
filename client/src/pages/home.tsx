@@ -1,20 +1,23 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { isUnauthorizedError } from "@/lib/authUtils";
-import { Search, Users } from "lucide-react";
+import { Search, Users, Plus } from "lucide-react";
 import type { PriceGroup } from "@shared/schema";
+import { isAdmin } from "@/lib/adminUtils";
+import { CreateGroupModal } from "@/components/create-group-modal";
 
 export default function Home() {
   const { user, isLoading } = useAuth();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
+  const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
 
   const initGroupsMutation = useMutation({
     mutationFn: async () => {
@@ -46,6 +49,20 @@ export default function Home() {
       initGroupsMutation.mutate();
     }
   }, [groups.length, groupsLoading]);
+
+  useEffect(() => {
+    const handleWebSocketMessage = (event: CustomEvent) => {
+      const message = event.detail;
+      if (message.type === "group_created" || message.type === "group_updated") {
+        queryClient.invalidateQueries({ queryKey: ["/api/groups"] });
+      }
+    };
+
+    window.addEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    return () => {
+      window.removeEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    };
+  }, []);
 
   if (isLoading) {
     return (
@@ -92,9 +109,20 @@ export default function Home() {
 
         {/* Groups Grid */}
         <div>
-          <h2 className="text-2xl font-bold mb-4" data-testid="heading-groups">
-            Price Groups
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-2xl font-bold" data-testid="heading-groups">
+              Price Groups
+            </h2>
+            {isAdmin(user) && (
+              <Button
+                onClick={() => setCreateGroupModalOpen(true)}
+                data-testid="button-create-group"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Create Group
+              </Button>
+            )}
+          </div>
 
           {groupsLoading ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -172,6 +200,12 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      {/* Create Group Modal */}
+      <CreateGroupModal
+        isOpen={createGroupModalOpen}
+        onClose={() => setCreateGroupModalOpen(false)}
+      />
     </div>
   );
 }

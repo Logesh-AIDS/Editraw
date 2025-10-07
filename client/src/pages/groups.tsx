@@ -6,15 +6,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { ArrowLeft, Info, Send, Users } from "lucide-react";
+import { ArrowLeft, Info, Send, Users, Edit } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { PriceGroup, Message, User, GroupMembership } from "@shared/schema";
+import { isAdmin } from "@/lib/adminUtils";
+import { EditGroupModal } from "@/components/edit-group-modal";
 
 export default function Groups() {
   const params = useParams();
   const { user } = useAuth();
   const groupId = params.groupId;
   const [messageText, setMessageText] = useState("");
+  const [editGroupModalOpen, setEditGroupModalOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: group } = useQuery<PriceGroup>({
@@ -67,6 +70,9 @@ export default function Groups() {
         if (message.type === "member_joined" || message.type === "member_left" || message.type === "member_removed") {
           queryClient.invalidateQueries({ queryKey: ["/api/user/memberships"] });
           queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "members"] });
+        } else if (message.type === "group_updated") {
+          queryClient.invalidateQueries({ queryKey: ["/api/groups"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId] });
         } else {
           queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "messages"] });
         }
@@ -180,11 +186,23 @@ export default function Groups() {
             </Link>
           </div>
 
-          <Link href={`/groups/${groupId}/info`} data-testid="link-info-icon">
-            <Button variant="ghost" size="icon" data-testid="button-info-icon">
-              <Info className="w-5 h-5" />
-            </Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            {isAdmin(user) && (
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setEditGroupModalOpen(true)}
+                data-testid="button-edit-group"
+              >
+                <Edit className="w-5 h-5" />
+              </Button>
+            )}
+            <Link href={`/groups/${groupId}/info`} data-testid="link-info-icon">
+              <Button variant="ghost" size="icon" data-testid="button-info-icon">
+                <Info className="w-5 h-5" />
+              </Button>
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -257,6 +275,13 @@ export default function Groups() {
           </Button>
         </div>
       </div>
+
+      {/* Edit Group Modal */}
+      <EditGroupModal
+        isOpen={editGroupModalOpen}
+        onClose={() => setEditGroupModalOpen(false)}
+        group={group || null}
+      />
     </div>
   );
 }
