@@ -8,7 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ArrowLeft, Info, Send, Users } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { PriceGroup, Message, User } from "@shared/schema";
+import type { PriceGroup, Message, User, GroupMembership } from "@shared/schema";
 
 export default function Groups() {
   const params = useParams();
@@ -23,10 +23,27 @@ export default function Groups() {
     retry: false,
   });
 
+  const { data: memberships = [] } = useQuery<GroupMembership[]>({
+    queryKey: ["/api/user/memberships"],
+    enabled: !!user,
+    retry: false,
+  });
+
   const { data: messages = [] } = useQuery<Message[]>({
     queryKey: ["/api/groups", groupId, "messages"],
     enabled: !!groupId,
     retry: false,
+  });
+
+  const isMember = memberships.some(m => m.groupId === groupId);
+
+  const joinGroupMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("POST", `/api/groups/${groupId}/join`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/memberships"] });
+    },
   });
 
   const sendMessageMutation = useMutation({
@@ -71,6 +88,54 @@ export default function Groups() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-primary"></div>
+      </div>
+    );
+  }
+
+  if (!isMember) {
+    return (
+      <div className="flex flex-col h-screen" data-testid="page-group-join">
+        <header className="bg-card border-b border-border px-4 py-3" data-testid="header-group">
+          <div className="flex items-center gap-3">
+            <Link href="/" data-testid="link-back-home">
+              <Button variant="ghost" size="icon" data-testid="button-back">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <Avatar className="w-10 h-10">
+              {group.logoUrl ? (
+                <AvatarImage src={group.logoUrl} alt={group.name} />
+              ) : (
+                <AvatarFallback>
+                  <Users className="w-5 h-5" />
+                </AvatarFallback>
+              )}
+            </Avatar>
+            <div>
+              <h2 className="font-semibold" data-testid="text-group-name">
+                {group.name}
+              </h2>
+              <p className="text-xs text-muted-foreground" data-testid="text-group-budget">
+                ${group.minBudget}{group.maxBudget ? ` - $${group.maxBudget}` : "+"}
+              </p>
+            </div>
+          </div>
+        </header>
+        <div className="flex-1 flex flex-col items-center justify-center p-6">
+          <Users className="w-20 h-20 text-muted-foreground mb-4" />
+          <h2 className="text-2xl font-bold mb-2" data-testid="text-join-title">Join {group.name}</h2>
+          <p className="text-muted-foreground text-center mb-6 max-w-md" data-testid="text-join-description">
+            {group.description || "Join this group to access the feed, discussions, and connect with other members."}
+          </p>
+          <Button 
+            onClick={() => joinGroupMutation.mutate()}
+            disabled={joinGroupMutation.isPending}
+            size="lg"
+            data-testid="button-join-group"
+          >
+            {joinGroupMutation.isPending ? "Joining..." : "Join Group"}
+          </Button>
+        </div>
       </div>
     );
   }

@@ -186,6 +186,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get user's group memberships
+  app.get('/api/user/memberships', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const memberships = await storage.getUserGroupMemberships(userId);
+      res.json(memberships);
+    } catch (error) {
+      console.error("Error fetching memberships:", error);
+      res.status(500).json({ message: "Failed to fetch memberships" });
+    }
+  });
+
   // Update user profile
   app.post('/api/users/update-profile', isAuthenticated, async (req, res) => {
     try {
