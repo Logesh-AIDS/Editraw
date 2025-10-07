@@ -71,8 +71,12 @@ export const deleteReel = async (reelId: string, videoURL: string): Promise<void
   await deleteDoc(doc(db, 'reels', reelId));
   
   try {
-    const videoRef = ref(storage, videoURL);
-    await deleteObject(videoRef);
+    const pathMatch = videoURL.match(/\/o\/(.+?)\?/);
+    if (pathMatch) {
+      const filePath = decodeURIComponent(pathMatch[1]);
+      const videoRef = ref(storage, filePath);
+      await deleteObject(videoRef);
+    }
   } catch (error) {
     console.error('Error deleting video file:', error);
   }
