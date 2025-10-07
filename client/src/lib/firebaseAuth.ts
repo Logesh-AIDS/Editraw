@@ -22,6 +22,10 @@ export const signUp = async (
   role: 'editor' | 'client',
   additionalData?: Partial<FirebaseUser>
 ): Promise<FirebaseUser> => {
+  if (!auth || !db) {
+    throw new Error('Firebase is not initialized');
+  }
+  
   const userCredential = await createUserWithEmailAndPassword(auth, email, password);
   const uid = userCredential.user.uid;
 
@@ -40,6 +44,10 @@ export const signUp = async (
 };
 
 export const signIn = async (email: string, password: string): Promise<FirebaseUser> => {
+  if (!auth || !db) {
+    throw new Error('Firebase is not initialized');
+  }
+  
   const userCredential = await signInWithEmailAndPassword(auth, email, password);
   const uid = userCredential.user.uid;
 
@@ -52,11 +60,14 @@ export const signIn = async (email: string, password: string): Promise<FirebaseU
 };
 
 export const signOut = async (): Promise<void> => {
+  if (!auth) {
+    throw new Error('Firebase is not initialized');
+  }
   await firebaseSignOut(auth);
 };
 
 export const getCurrentUser = async (authUser: FirebaseAuthUser): Promise<FirebaseUser | null> => {
-  if (!authUser) return null;
+  if (!authUser || !db) return null;
 
   try {
     const userDoc = await getDoc(doc(db, 'users', authUser.uid));
@@ -70,6 +81,11 @@ export const getCurrentUser = async (authUser: FirebaseAuthUser): Promise<Fireba
 };
 
 export const onAuthChange = (callback: (user: FirebaseUser | null) => void): (() => void) => {
+  if (!auth) {
+    callback(null);
+    return () => {};
+  }
+  
   return onAuthStateChanged(auth, async (authUser) => {
     if (authUser) {
       try {
