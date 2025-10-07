@@ -58,17 +58,27 @@ export const signOut = async (): Promise<void> => {
 export const getCurrentUser = async (authUser: FirebaseAuthUser): Promise<FirebaseUser | null> => {
   if (!authUser) return null;
 
-  const userDoc = await getDoc(doc(db, 'users', authUser.uid));
-  if (!userDoc.exists()) return null;
+  try {
+    const userDoc = await getDoc(doc(db, 'users', authUser.uid));
+    if (!userDoc.exists()) return null;
 
-  return userDoc.data() as FirebaseUser;
+    return userDoc.data() as FirebaseUser;
+  } catch (error) {
+    console.error('Error fetching user data:', error);
+    return null;
+  }
 };
 
 export const onAuthChange = (callback: (user: FirebaseUser | null) => void): (() => void) => {
   return onAuthStateChanged(auth, async (authUser) => {
     if (authUser) {
-      const userData = await getCurrentUser(authUser);
-      callback(userData);
+      try {
+        const userData = await getCurrentUser(authUser);
+        callback(userData);
+      } catch (error) {
+        console.error('Error in auth change:', error);
+        callback(null);
+      }
     } else {
       callback(null);
     }
