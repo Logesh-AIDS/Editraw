@@ -1,0 +1,118 @@
+🚀 Goal: Build a complete Firebase-powered system for EditRaw where login persists after refresh, users can chat, upload reels, and admin (logeshalavandhan@gmail.com) has full control over groups and members.
+🧠 App Summary
+The EditRaw app includes:
+Users (Admin, Editors, Clients)
+Groups (where users interact)
+Messages (text-based)
+Reels (short videos uploaded by users)
+Role-based permissions for Admin
+🧩 Requirements
+Authentication (Persistent Login)
+Use Firebase Authentication (Email + Password).
+On login, store user role (admin, editor, or client) in Firestore under /users/{uid}.
+Ensure persistent sessions even after page refresh using:
+setPersistence(auth, browserLocalPersistence);
+Redirect user to Home page after login; redirect to Login page after logout.
+Admin Configuration
+The user with email "logeshalavandhan@gmail.com" is the only Admin.
+Admin can:
+Create new groups
+Edit group name and description
+Remove members
+View full personal details (email, phone, etc.) of all users
+Non-admins (clients/editors) can:
+Join or exit groups
+Chat or upload reels
+See only limited user info (no personal details)
+Database Design (Firestore + Storage)
+users/
+  {uid}/
+    name:
+    email:
+    role: ("admin" | "editor" | "client")
+    profilePic:
+    bio:
+
+groups/
+  {groupId}/
+    name:
+    description:
+    createdBy:
+    members: [uid1, uid2, ...]
+    createdAt:
+
+messages/
+  {groupId}/
+    {messageId}/
+      senderId:
+      messageText:
+      messageType: ("text" | "reel")
+      timestamp:
+
+reels/
+  {reelId}/
+    uploaderId:
+    groupId:
+    videoURL:
+    caption:
+    timestamp:
+Message System
+Implement real-time chat using Firestore’s onSnapshot().
+Messages update instantly across clients.
+Admin can delete any message.
+Each message displays sender’s name (for editors), anonymous name (for clients).
+Reel Upload System
+Use Firebase Storage for video upload.
+On upload:
+Generate download URL
+Store it in Firestore /reels collection.
+Show reels in feed (playable via <video> tag).
+Admin can delete any reel.
+Persistent Login Logic
+After successful login:
+Session remains active even on refresh.
+Automatically fetch user details from Firestore.
+If session expired → redirect to login.
+Logout clears all local session data.
+Firebase Security Rules
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth.token.email == "logeshalavandhan@gmail.com"; // Admin
+    }
+
+    match /groups/{groupId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth.token.email == "logeshalavandhan@gmail.com"; // Admin only
+    }
+
+    match /messages/{groupId}/{messageId} {
+      allow read, write: if request.auth != null;
+    }
+
+    match /reels/{reelId} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+  }
+}
+Frontend Logic
+Show admin controls (edit group, remove user, create group) only if logged-in user’s email = admin email.
+For others:
+Hide admin controls.
+Display “Join Group” or “Exit Group” buttons.
+Client personal details visible only to admin.
+Extra Features (Optional but Recommended)
+Add “Group Info” modal: shows group name, description, members.
+Use local caching for reels using IndexedDB.
+Show upload progress bar for reels.
+Optimize video display with lazy loading.
+✅ Expected Result
+After running this implementation:
+Login and signup persist even after refresh.
+Admin can manage everything (users, groups, messages, reels).
+Clients & editors can chat and upload reels.
+All messages and reels are stored in Firebase securely.
+Frontend dynamically updates via Firestore listeners.
