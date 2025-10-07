@@ -32,20 +32,13 @@ export default function Profile() {
 
   const userId = (user as any).id;
 
-  const { data: userReels = [], isLoading: reelsLoading } = useQuery<any[]>({
-    queryKey: ['/api/users', userId, 'reels'],
-    enabled: !!userId && (activeTab === 'portfolio' || activeTab === 'mentions'),
-  });
-
-  const { data: likedReels = [], isLoading: likedLoading } = useQuery<any[]>({
-    queryKey: ['/api/users', userId, 'liked-reels'],
-    enabled: !!userId && activeTab === 'liked',
-  });
-
-  const { data: mentions = [], isLoading: mentionsLoading } = useQuery<any[]>({
-    queryKey: ['/api/users', userId, 'mentions'],
-    enabled: !!userId && activeTab === 'mentions',
-  });
+  // Disabled API calls - using Firebase instead
+  const userReels: any[] = [];
+  const reelsLoading = false;
+  const likedReels: any[] = [];
+  const likedLoading = false;
+  const mentions: any[] = [];
+  const mentionsLoading = false;
 
   const renderTabContent = () => {
     if (activeTab === 'portfolio') {
