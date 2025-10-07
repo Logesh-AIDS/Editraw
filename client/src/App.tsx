@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { useEffect } from "react";
 import NotFound from "@/pages/not-found";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
@@ -17,6 +18,12 @@ function ProtectedRoute({ component: Component, ...rest }: { component: any; pat
   const { user, loading } = useAuth();
   const [, setLocation] = useLocation();
 
+  useEffect(() => {
+    if (!loading && !user) {
+      setLocation('/login');
+    }
+  }, [loading, user, setLocation]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
@@ -26,7 +33,6 @@ function ProtectedRoute({ component: Component, ...rest }: { component: any; pat
   }
 
   if (!user) {
-    setLocation('/login');
     return null;
   }
 
