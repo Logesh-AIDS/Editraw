@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { useEffect } from "react";
 import NotFound from "@/pages/not-found";
+import Landing from "@/pages/landing";
 import Login from "@/pages/login";
 import Signup from "@/pages/signup";
 import Home from "@/pages/home";
@@ -42,9 +43,10 @@ function ProtectedRoute({ component: Component, ...rest }: { component: any; pat
 function Router() {
   return (
     <Switch>
+      <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
       <Route path="/signup" component={Signup} />
-      <Route path="/">
+      <Route path="/home">
         {(params) => <ProtectedRoute component={Home} {...params} />}
       </Route>
       <Route path="/groups/:groupId">
