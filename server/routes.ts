@@ -347,6 +347,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { groupId } = req.params;
 
       const membership = await storage.joinGroup({ userId, groupId });
+      
+      // Broadcast membership change
+      if (wss) {
+        broadcast({
+          type: "member_joined",
+          groupId,
+          userId,
+        });
+      }
+      
       res.json(membership);
     } catch (error) {
       console.error("Error joining group:", error);
@@ -363,6 +373,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!success) {
         return res.status(404).json({ message: "Membership not found" });
       }
+      
+      // Broadcast membership change
+      if (wss) {
+        broadcast({
+          type: "member_left",
+          groupId,
+          userId,
+        });
+      }
+      
       res.json({ success: true });
     } catch (error) {
       console.error("Error leaving group:", error);
@@ -445,6 +465,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const success = await storage.removeMemberFromGroup(memberId, groupId);
       if (!success) {
         return res.status(404).json({ message: "Member not found in group" });
+      }
+      
+      // Broadcast membership change
+      if (wss) {
+        broadcast({
+          type: "member_removed",
+          groupId,
+          userId: memberId,
+        });
       }
       
       res.json({ success: true });
@@ -807,6 +836,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // WebSocket server for real-time messaging
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+
+  // Helper function to broadcast to all clients
+  const broadcast = (message: any) => {
+    wss.clients.forEach((client: WebSocket) => {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(JSON.stringify(message));
+      }
+    });
+  };
 
   wss.on('connection', (ws: WebSocket) => {
     ws.on('message', (data: Buffer) => {

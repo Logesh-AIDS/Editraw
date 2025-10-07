@@ -69,6 +69,23 @@ export default function GroupInfo() {
     }
   }, [group]);
 
+  useEffect(() => {
+    const handleWebSocketMessage = (event: CustomEvent) => {
+      const message = event.detail;
+      if (message.groupId === groupId) {
+        if (message.type === "member_joined" || message.type === "member_left" || message.type === "member_removed") {
+          queryClient.invalidateQueries({ queryKey: ["/api/user/memberships"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "members"] });
+        }
+      }
+    };
+
+    window.addEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    return () => {
+      window.removeEventListener("websocket-message", handleWebSocketMessage as EventListener);
+    };
+  }, [groupId]);
+
   const updateDescriptionMutation = useMutation({
     mutationFn: async (newDescription: string) => {
       await apiRequest("PATCH", `/api/groups/${groupId}`, {

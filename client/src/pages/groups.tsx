@@ -64,7 +64,12 @@ export default function Groups() {
     const handleWebSocketMessage = (event: CustomEvent) => {
       const message = event.detail;
       if (message.groupId === groupId) {
-        queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "messages"] });
+        if (message.type === "member_joined" || message.type === "member_left" || message.type === "member_removed") {
+          queryClient.invalidateQueries({ queryKey: ["/api/user/memberships"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "members"] });
+        } else {
+          queryClient.invalidateQueries({ queryKey: ["/api/groups", groupId, "messages"] });
+        }
       }
     };
 
