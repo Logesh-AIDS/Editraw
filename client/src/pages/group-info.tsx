@@ -11,6 +11,7 @@ import { ArrowLeft, Edit2, UserX, Users, LogOut, Trash2 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { PriceGroup, GroupMembership } from "@shared/schema";
+import { isAdmin as checkIsAdmin } from "@/lib/adminUtils";
 
 interface GroupMember {
   user: {
@@ -40,7 +41,7 @@ export default function GroupInfo() {
   const [isEditingName, setIsEditingName] = useState(false);
   const [groupName, setGroupName] = useState("");
   
-  const isAdmin = (user as any)?.role === 'admin';
+  const isAdmin = checkIsAdmin(user);
 
   const { data: group, isLoading } = useQuery<PriceGroup>({
     queryKey: ["/api/groups", groupId],
