@@ -64,8 +64,10 @@ export interface IStorage {
   
   // Group membership operations
   getUserGroupMemberships(userId: string): Promise<GroupMembership[]>;
+  getGroupMembers(groupId: string): Promise<Array<{ user: User; membership: GroupMembership; clientProfile?: ClientProfile; editorProfile?: EditorProfile }>>;
   joinGroup(membership: InsertGroupMembership): Promise<GroupMembership>;
   leaveGroup(userId: string, groupId: string): Promise<boolean>;
+  removeMemberFromGroup(userId: string, groupId: string): Promise<boolean>;
   
   // Project operations
   createProject(project: InsertProject): Promise<Project>;
@@ -251,6 +253,39 @@ export class DatabaseStorage implements IStorage {
         )
       );
     return (result.rowCount ?? 0) > 0;
+  }
+
+  async getGroupMembers(groupId: string): Promise<Array<{ user: User; membership: GroupMembership; clientProfile?: ClientProfile; editorProfile?: EditorProfile }>> {
+    const memberships = await db
+      .select()
+      .from(groupMemberships)
+      .where(eq(groupMemberships.groupId, groupId));
+
+    const members = await Promise.all(
+      memberships.map(async (membership) => {
+        const user = await this.getUser(membership.userId);
+        if (!user) {
+          throw new Error(`User not found: ${membership.userId}`);
+        }
+        
+        let clientProfile: ClientProfile | undefined;
+        let editorProfile: EditorProfile | undefined;
+        
+        if (user.role === 'client') {
+          clientProfile = await this.getClientProfile(user.id);
+        } else if (user.role === 'editor') {
+          editorProfile = await this.getEditorProfile(user.id);
+        }
+        
+        return { user, membership, clientProfile, editorProfile };
+      })
+    );
+
+    return members;
+  }
+
+  async removeMemberFromGroup(userId: string, groupId: string): Promise<boolean> {
+    return this.leaveGroup(userId, groupId);
   }
 
   // Project operations
@@ -643,6 +678,36 @@ export class MemStorage implements IStorage {
       return true;
     }
     return false;
+  }
+
+  async getGroupMembers(groupId: string): Promise<Array<{ user: User; membership: GroupMembership; clientProfile?: ClientProfile; editorProfile?: EditorProfile }>> {
+    const memberships = Array.from(this.groupMemberships.values()).filter(m => m.groupId === groupId);
+    
+    const members = await Promise.all(
+      memberships.map(async (membership) => {
+        const user = await this.getUser(membership.userId);
+        if (!user) {
+          throw new Error(`User not found: ${membership.userId}`);
+        }
+        
+        let clientProfile: ClientProfile | undefined;
+        let editorProfile: EditorProfile | undefined;
+        
+        if (user.role === 'client') {
+          clientProfile = await this.getClientProfile(user.id);
+        } else if (user.role === 'editor') {
+          editorProfile = await this.getEditorProfile(user.id);
+        }
+        
+        return { user, membership, clientProfile, editorProfile };
+      })
+    );
+
+    return members;
+  }
+
+  async removeMemberFromGroup(userId: string, groupId: string): Promise<boolean> {
+    return this.leaveGroup(userId, groupId);
   }
 
   async createProject(project: InsertProject): Promise<Project> {
