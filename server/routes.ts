@@ -342,6 +342,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post('/api/groups/:groupId/leave', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { groupId } = req.params;
+
+      const success = await storage.leaveGroup(userId, groupId);
+      if (!success) {
+        return res.status(404).json({ message: "Membership not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error leaving group:", error);
+      res.status(500).json({ message: "Failed to leave group" });
+    }
+  });
+
+  app.get('/api/groups/:groupId/members', isAuthenticated, async (req, res) => {
+    try {
+      const { groupId } = req.params;
+      const userId = req.session.userId!;
+      const currentUser = await storage.getUser(userId);
+      
+      const members = await storage.getGroupMembers(groupId);
+      
+      const isAdmin = currentUser?.role === 'admin';
+      
+      const sanitizedMembers = members.map(({ user, membership, clientProfile, editorProfile }) => {
+        if (isAdmin) {
+          return {
+            user: {
+              id: user.id,
+              email: user.email,
+              firstName: user.firstName,
+              lastName: user.lastName,
+              role: user.role,
+              anonymousName: user.anonymousName,
+              profileImageUrl: user.profileImageUrl,
+              phone: user.phone,
+              instagram: user.instagram,
+            },
+            membership,
+            clientProfile,
+            editorProfile,
+          };
+        }
+        
+        if (user.role === 'client') {
+          return {
+            user: {
+              id: user.id,
+              role: user.role,
+              anonymousName: user.anonymousName,
+              profileImageUrl: user.profileImageUrl,
+            },
+            membership,
+          };
+        }
+        
+        return {
+          user: {
+            id: user.id,
+            firstName: user.firstName,
+            lastName: user.lastName,
+            role: user.role,
+            profileImageUrl: user.profileImageUrl,
+          },
+          membership,
+          editorProfile,
+        };
+      });
+      
+      res.json(sanitizedMembers);
+    } catch (error) {
+      console.error("Error fetching group members:", error);
+      res.status(500).json({ message: "Failed to fetch group members" });
+    }
+  });
+
+  app.delete('/api/groups/:groupId/members/:memberId', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.session.userId!;
+      const { groupId, memberId } = req.params;
+      
+      const user = await storage.getUser(userId);
+      if (!user || user.role !== 'admin') {
+        return res.status(403).json({ message: "Only admins can remove members" });
+      }
+      
+      const success = await storage.removeMemberFromGroup(memberId, groupId);
+      if (!success) {
+        return res.status(404).json({ message: "Member not found in group" });
+      }
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing member:", error);
+      res.status(500).json({ message: "Failed to remove member" });
+    }
+  });
+
   // Projects
   app.post('/api/projects', isAuthenticated, async (req, res) => {
     try {
