@@ -21,7 +21,7 @@ function ProtectedRoute({ component: Component, ...rest }: { component: any; pat
 
   useEffect(() => {
     if (!loading && !user) {
-      setLocation('/login');
+      setLocation('/');
     }
   }, [loading, user, setLocation]);
 

@@ -62,7 +62,7 @@ export default function Signup() {
         description: "Account created successfully",
       });
 
-      setLocation("/");
+      setLocation("/home");
     } catch (error: any) {
       toast({
         title: "Error",

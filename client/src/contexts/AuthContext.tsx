@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const handleSignOut = async () => {
     await firebaseSignOut();
     setUser(null);
-    setLocation('/login');
+    setLocation('/');
   };
 
   const isAdmin = user?.email === 'logeshalavandhan@gmail.com';

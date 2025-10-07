@@ -40,7 +40,7 @@ export default function Login() {
         description: "Logged in successfully",
       });
 
-      setLocation("/");
+      setLocation("/home");
     } catch (error: any) {
       toast({
         title: "Error",
