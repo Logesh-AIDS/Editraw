@@ -32,7 +32,7 @@ export default function Profile() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [userReels, setUserReels] = useState<FirebaseReel[]>([]);
-  const [reelsLoading, setReelsLoading] = useState(true);
+  const [reelsLoading, setReelsLoading] = useState(false);
 
   if (!user) {
     return <div>Loading...</div>;
@@ -50,11 +50,12 @@ export default function Profile() {
   const isEditor = userRole === 'editor';
   const isClient = userRole === 'client';
 
-  // Fetch user's reels from Firebase
+  // Fetch user's reels from Firebase - async in background
   useEffect(() => {
     const fetchUserReels = async () => {
       if (!db || !user) return;
       
+      setReelsLoading(true);
       try {
         const userUid = (user as any).uid;
         const q = query(
