@@ -5,7 +5,7 @@ export function BottomNav() {
   const [location] = useLocation();
 
   const navItems = [
-    { path: "/", icon: Home, label: "Home", testId: "nav-home" },
+    { path: "/home", icon: Home, label: "Home", testId: "nav-home" },
     { path: "/reels", icon: Film, label: "Reels", testId: "nav-reels" },
     { path: "/profile", icon: User, label: "Profile", testId: "nav-profile" },
   ];
