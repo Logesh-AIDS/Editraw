@@ -4,12 +4,13 @@ import { getFirestore, Firestore } from 'firebase/firestore';
 import { getStorage, FirebaseStorage } from 'firebase/storage';
 
 const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || '',
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '',
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || '',
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '',
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '',
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || '',
+  apiKey: "AIzaSyBVFalyeke50fSiYSXgltdXbFF5nUaUJGM",
+  authDomain: "editraw-e8cf5.firebaseapp.com",
+  projectId: "editraw-e8cf5",
+  storageBucket: "editraw-e8cf5.firebasestorage.app",
+  messagingSenderId: "468712094155",
+  appId: "1:468712094155:web:b6737ce9515306cdd31e4e",
+  measurementId: "G-9DHRK66P8Z"
 };
 
 let app: FirebaseApp | null = null;
