@@ -1,19 +1,38 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare } from "lucide-react";
+import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload } from "lucide-react";
 import { EditProfileModal } from "@/components/edit-profile-modal";
 import { Card } from "@/components/ui/card";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
+import { FirebaseReel } from "@/types/firebase";
+import { uploadReel, deleteReel } from "@/lib/firebaseReels";
+import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/hooks/use-toast";
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
 export default function Profile() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [showEditModal, setShowEditModal] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('portfolio');
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [caption, setCaption] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [userReels, setUserReels] = useState<FirebaseReel[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(true);
 
   if (!user) {
     return <div>Loading...</div>;
@@ -31,15 +50,134 @@ export default function Profile() {
   const isEditor = userRole === 'editor';
   const isClient = userRole === 'client';
 
-  const userId = (user as any).id;
+  // Fetch user's reels from Firebase
+  useEffect(() => {
+    const fetchUserReels = async () => {
+      if (!db || !user) return;
+      
+      try {
+        const userUid = (user as any).uid;
+        const q = query(
+          collection(db, 'reels'),
+          where('uploaderId', '==', userUid),
+          orderBy('timestamp', 'desc')
+        );
+        const reelsSnapshot = await getDocs(q);
+        const reels = reelsSnapshot.docs.map((doc) => ({ 
+          id: doc.id, 
+          ...doc.data() 
+        } as FirebaseReel));
+        setUserReels(reels);
+      } catch (error) {
+        console.error('Error fetching reels:', error);
+      } finally {
+        setReelsLoading(false);
+      }
+    };
 
-  // Disabled API calls - using Firebase instead
-  const userReels: any[] = [];
-  const reelsLoading = false;
+    fetchUserReels();
+  }, [user]);
+
   const likedReels: any[] = [];
   const likedLoading = false;
   const mentions: any[] = [];
   const mentionsLoading = false;
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.type.startsWith('video/')) {
+        setSelectedFile(file);
+      } else {
+        toast({
+          title: "Invalid file",
+          description: "Please select a video file",
+          variant: "destructive",
+        });
+      }
+    }
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile || !user) return;
+
+    setUploading(true);
+    try {
+      const userUid = (user as any).uid;
+      await uploadReel(
+        selectedFile,
+        userUid,
+        "",
+        caption,
+        (progress) => setUploadProgress(progress)
+      );
+
+      toast({
+        title: "Success",
+        description: "Video uploaded successfully",
+      });
+
+      setUploadModalOpen(false);
+      setSelectedFile(null);
+      setCaption("");
+      setUploadProgress(0);
+      
+      // Reload reels
+      if (db) {
+        const q = query(
+          collection(db, 'reels'),
+          where('uploaderId', '==', userUid),
+          orderBy('timestamp', 'desc')
+        );
+        const reelsSnapshot = await getDocs(q);
+        const reels = reelsSnapshot.docs.map((doc) => ({ 
+          id: doc.id, 
+          ...doc.data() 
+        } as FirebaseReel));
+        setUserReels(reels);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to upload video",
+        variant: "destructive",
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDeleteReel = async (reelId: string, videoURL: string) => {
+    try {
+      await deleteReel(reelId, videoURL);
+      toast({
+        title: "Success",
+        description: "Video deleted successfully",
+      });
+      
+      // Reload reels
+      if (db && user) {
+        const userUid = (user as any).uid;
+        const q = query(
+          collection(db, 'reels'),
+          where('uploaderId', '==', userUid),
+          orderBy('timestamp', 'desc')
+        );
+        const reelsSnapshot = await getDocs(q);
+        const reels = reelsSnapshot.docs.map((doc) => ({ 
+          id: doc.id, 
+          ...doc.data() 
+        } as FirebaseReel));
+        setUserReels(reels);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete video",
+        variant: "destructive",
+      });
+    }
+  };
 
   const renderTabContent = () => {
     if (activeTab === 'portfolio') {
@@ -63,27 +201,32 @@ export default function Profile() {
 
       return (
         <div className="grid grid-cols-3 gap-1 p-1" data-testid="reels-grid">
-          {userReels.map((reel: any) => (
+          {userReels.map((reel: FirebaseReel) => (
             <div
               key={reel.id}
-              className="aspect-square bg-[#363636] relative cursor-pointer hover:opacity-80 transition-opacity"
+              className="aspect-square bg-[#363636] relative cursor-pointer group"
               data-testid={`reel-${reel.id}`}
             >
-              {reel.thumbnailUrl ? (
-                <img
-                  src={reel.thumbnailUrl}
-                  alt={reel.caption || 'Reel'}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center">
-                  <Clapperboard className="w-12 h-12 text-gray-600" />
-                </div>
+              <video
+                src={reel.videoURL}
+                className="w-full h-full object-cover"
+                onClick={(e) => {
+                  const video = e.currentTarget;
+                  if (video.paused) {
+                    video.play();
+                  } else {
+                    video.pause();
+                  }
+                }}
+              />
+              {isEditor && (
+                <button
+                  onClick={() => handleDeleteReel(reel.id, reel.videoURL)}
+                  className="absolute top-2 right-2 bg-red-500 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Clapperboard className="w-4 h-4 text-white" />
+                </button>
               )}
-              <div className="absolute bottom-2 left-2 flex items-center gap-1 text-white text-sm">
-                <Heart className="w-4 h-4" fill="white" />
-                <span>{reel.likesCount || 0}</span>
-              </div>
             </div>
           ))}
         </div>
@@ -414,7 +557,7 @@ export default function Profile() {
             <button 
               data-testid="button-add" 
               className="p-1"
-              onClick={() => {}}
+              onClick={() => setUploadModalOpen(true)}
             >
               <Plus className="w-6 h-6" />
             </button>
@@ -579,6 +722,73 @@ export default function Profile() {
         onClose={() => setShowEditModal(false)}
         user={user}
       />
+
+      <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
+        <DialogContent className="sm:max-w-[500px]" data-testid="modal-upload-video">
+          <DialogHeader>
+            <DialogTitle>Upload Video</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="video-file">Video File *</Label>
+              <Input
+                id="video-file"
+                type="file"
+                accept="video/*"
+                ref={fileInputRef}
+                onChange={handleFileSelect}
+                data-testid="input-video-file"
+              />
+              {selectedFile && (
+                <p className="text-sm text-muted-foreground">
+                  Selected: {selectedFile.name}
+                </p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="caption">Caption</Label>
+              <Textarea
+                id="caption"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                placeholder="Add a caption..."
+                maxLength={500}
+                rows={3}
+                data-testid="input-caption"
+              />
+            </div>
+            {uploading && (
+              <div className="space-y-2">
+                <Label>Upload Progress</Label>
+                <Progress value={uploadProgress} data-testid="progress-upload" />
+                <p className="text-sm text-center">{Math.round(uploadProgress)}%</p>
+              </div>
+            )}
+            <div className="flex gap-2 justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setUploadModalOpen(false);
+                  setSelectedFile(null);
+                  setCaption("");
+                }}
+                disabled={uploading}
+                data-testid="button-cancel"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleUpload}
+                disabled={!selectedFile || uploading}
+                data-testid="button-upload-submit"
+              >
+                {uploading ? "Uploading..." : "Upload"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
     </AuthenticatedLayout>
   );
