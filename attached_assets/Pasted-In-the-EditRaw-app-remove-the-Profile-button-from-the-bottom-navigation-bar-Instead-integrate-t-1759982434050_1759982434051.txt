@@ -1,0 +1,27 @@
+In the EditRaw app, remove the ‘Profile’ button from the bottom navigation bar. Instead, integrate the Profile View directly into the app structure based on the user’s role. When the user clicks their avatar or username (top-right corner or via settings), the app should display their profile modal.
+There are two types of profiles — Client Profile and Editor Profile, each with optimized layouts and behavior inspired by Instagram’s clean, fast, and media-focused UI (not identical, but similarly modern and minimal).
+For Client Profile:
+The profile appears anonymous to others (no real name or contact details shown publicly).
+Shows a circular anonymous avatar, a unique anonymous username, and a small tagline like “Looking for editors specializing in [chosen category].”
+Only admins can view their real name, email, and contact number.
+Their project history and joined groups appear below in a simple card layout (like WhatsApp chat list).
+Include an Edit Profile button for the client to update category preferences and anonymous name.
+For Editor Profile:
+Layout similar to an Instagram profile: profile picture, username, bio, type of editing (video, photo, audio, etc.), and badges (like verified or top-rated).
+Display sections for “Portfolio,” “Bids,” and “Completed Projects.”
+Editors can upload work samples (thumbnails or reels).
+Include “Edit Profile” and “View Stats” buttons (Stats showing number of projects completed, average rating, etc.).
+Group Joining Behavior:
+When viewing the Price Groups screen, do not separate joined groups and all groups. Instead, show all groups in one unified view.
+Groups that the user has already joined should automatically appear at the top, clearly marked with a “Chat” or “Open Chat” button.
+Groups not yet joined will display a ‘Join Group’ button instead.
+When “Open Chat” is clicked, navigate to the group’s real-time chat feed (WebSocket connected).
+Ensure instant group join/leave updates without reload delays.
+Performance Optimization:
+Profile data should load instantly (no long spinners).
+Use lazy-loading for portfolio media and cached API calls for group lists.
+Keep UI transitions smooth and optimized for mobile and desktop.
+Admin Permissions:
+Admin (logeshalavandhan@gmail.com) retains full visibility into both client and editor profiles (real details, group activity, and chat summaries).
+Admin can edit or verify any profile directly from the dashboard.
+The goal is to create an Insta-inspired, ultra-fast, role-based profile system and a unified group experience where joined groups stay on top, and profile loading feels seamless and polished.”
