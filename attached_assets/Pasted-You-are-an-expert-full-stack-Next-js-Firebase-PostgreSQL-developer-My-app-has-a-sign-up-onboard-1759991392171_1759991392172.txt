@@ -1,0 +1,39 @@
+You are an expert full-stack Next.js + Firebase + PostgreSQL developer.
+My app has a sign-up onboarding flow where users choose between “I’m Client” or “I’m Editor” after clicking “Get Started.”
+Currently, when I click either, it shows 404 Did you forget to add the page to the router?
+Also, the Profile modal takes a long time to load and fails to update due to:
+Missing or broken DATABASE_URL connection.
+401 Unauthorized error on POST /api/users/update-profile.
+Inefficient profile structure and loading logic.
+🧩 Here’s what I want you to do step-by-step:
+Fix the role selection flow
+When user clicks “I’m Client” → navigate to /onboarding/client
+When user clicks “I’m Editor” → navigate to /onboarding/editor
+Create these pages if missing, using the same layout and styling as other pages.
+Make sure routes are registered properly in Next.js router.
+On these pages, store user role (client or editor) in Firestore or Supabase users table.
+Fix and optimize the Profile system
+Ensure DATABASE_URL is set in .env.local for PostgreSQL or Supabase.
+Fix the /api/users/update-profile endpoint authentication check.
+Make EditProfileModal use async data fetching with proper loading state.
+Optimize the modal to open instantly, and load data progressively.
+Remove the Profile button from homepage.
+Instead, add Profile access through user avatar (like Instagram).
+Optimize profile UI (similar to Instagram design reference) but not identical — clean, responsive, with bio, name, and edit options.
+Group section logic
+When a user joins a group, that group appears at the top of the list.
+Joined groups should have an “Open Chat” button.
+Unjoined groups should have a “Join Group” button.
+Do not separate joined and unjoined groups into different sections — keep them in one list, just reorder dynamically.
+Overall performance & structure improvements
+Add error boundaries and try/catch for data fetching.
+Use React Suspense or lazy loading for heavy components (like profile modal).
+Optimize Firestore or Supabase queries to prevent unnecessary reloads.
+Deliverables
+Working client and editor onboarding routes.
+Functional and optimized profile modal (editable).
+Fixed group list logic.
+Code should be fully working locally with .env.local configured for DATABASE_URL and Firebase keys.
+💡 Note: Assume I’m using Next.js (App Router), Firebase Auth, and Supabase/PostgreSQL for the backend.
+Maintain modular folder structure: components/, app/api/, lib/, hooks/, context/.
+Return the full updated folder structure and modified code snippets needed for all files you changed.
