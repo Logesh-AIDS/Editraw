@@ -60,14 +60,15 @@ export default function Profile() {
         const userUid = (user as any).uid;
         const q = query(
           collection(db, 'reels'),
-          where('uploaderId', '==', userUid),
-          orderBy('timestamp', 'desc')
+          where('uploaderId', '==', userUid)
         );
         const reelsSnapshot = await getDocs(q);
         const reels = reelsSnapshot.docs.map((doc) => ({ 
           id: doc.id, 
           ...doc.data() 
         } as FirebaseReel));
+        // Sort in JavaScript instead of Firestore to avoid index requirement
+        reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
         setUserReels(reels);
       } catch (error) {
         console.error('Error fetching reels:', error);
@@ -127,14 +128,14 @@ export default function Profile() {
       if (db) {
         const q = query(
           collection(db, 'reels'),
-          where('uploaderId', '==', userUid),
-          orderBy('timestamp', 'desc')
+          where('uploaderId', '==', userUid)
         );
         const reelsSnapshot = await getDocs(q);
         const reels = reelsSnapshot.docs.map((doc) => ({ 
           id: doc.id, 
           ...doc.data() 
         } as FirebaseReel));
+        reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
         setUserReels(reels);
       }
     } catch (error: any) {
@@ -161,14 +162,14 @@ export default function Profile() {
         const userUid = (user as any).uid;
         const q = query(
           collection(db, 'reels'),
-          where('uploaderId', '==', userUid),
-          orderBy('timestamp', 'desc')
+          where('uploaderId', '==', userUid)
         );
         const reelsSnapshot = await getDocs(q);
         const reels = reelsSnapshot.docs.map((doc) => ({ 
           id: doc.id, 
           ...doc.data() 
         } as FirebaseReel));
+        reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
         setUserReels(reels);
       }
     } catch (error: any) {
