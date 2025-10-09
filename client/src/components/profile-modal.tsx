@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 import { 
   User, 
   Mail, 
@@ -55,22 +56,40 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
       
       const userUid = user.uid;
       const cacheKey = `profile_cache_${userUid}`;
+      let hasCache = false;
       
       try {
         const cachedData = localStorage.getItem(cacheKey);
         if (cachedData) {
           const parsed = JSON.parse(cachedData);
-          setUserReels(parsed.reels.map((r: any) => ({
-            ...r,
-            timestamp: r.timestamp ? new Date(r.timestamp) : new Date()
-          })));
-          setUserGroups(parsed.groups);
+          const cachedAge = Date.now() - (parsed.cachedAt || 0);
+          const maxAge = 5 * 60 * 1000;
+          
+          if (cachedAge < maxAge) {
+            setUserReels(parsed.reels.map((r: any) => ({
+              ...r,
+              timestamp: r.timestamp ? new Date(r.timestamp) : new Date()
+            })));
+            setUserGroups(parsed.groups);
+            hasCache = true;
+          } else {
+            setUserReels([]);
+            setUserGroups([]);
+          }
+        } else {
+          setUserReels([]);
+          setUserGroups([]);
         }
       } catch (error) {
         console.error('Error loading cache:', error);
+        setUserReels([]);
+        setUserGroups([]);
       }
 
-      setLoading(true);
+      if (!hasCache) {
+        setLoading(true);
+      }
+
       try {
         const reelsQuery = query(
           collection(db, 'reels'),
@@ -188,7 +207,10 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
           Joined Groups ({userGroups.length})
         </h3>
         {loading ? (
-          <div className="text-sm text-muted-foreground">Loading...</div>
+          <div className="space-y-2">
+            <Skeleton className="h-20 w-full" />
+            <Skeleton className="h-20 w-full" />
+          </div>
         ) : userGroups.length > 0 ? (
           <div className="space-y-2">
             {userGroups.map((group) => (
@@ -341,7 +363,11 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
 
           <TabsContent value="portfolio" className="mt-4">
             {loading ? (
-              <div className="text-center py-8 text-muted-foreground">Loading...</div>
+              <div className="grid grid-cols-3 gap-2">
+                {[...Array(6)].map((_, i) => (
+                  <Skeleton key={i} className="aspect-square w-full" />
+                ))}
+              </div>
             ) : userReels.length > 0 ? (
               <div className="grid grid-cols-3 gap-2">
                 {userReels.slice(0, 9).map((reel) => (
