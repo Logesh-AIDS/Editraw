@@ -53,11 +53,25 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
     const fetchUserData = async () => {
       if (!db || !user) return;
       
+      const userUid = user.uid;
+      const cacheKey = `profile_cache_${userUid}`;
+      
+      try {
+        const cachedData = localStorage.getItem(cacheKey);
+        if (cachedData) {
+          const parsed = JSON.parse(cachedData);
+          setUserReels(parsed.reels.map((r: any) => ({
+            ...r,
+            timestamp: r.timestamp ? new Date(r.timestamp) : new Date()
+          })));
+          setUserGroups(parsed.groups);
+        }
+      } catch (error) {
+        console.error('Error loading cache:', error);
+      }
+
       setLoading(true);
       try {
-        const userUid = user.uid;
-
-        // Fetch user's reels
         const reelsQuery = query(
           collection(db, 'reels'),
           where('uploaderId', '==', userUid)
@@ -78,12 +92,21 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
         });
         setUserReels(reels);
 
-        // Fetch user's groups
         const groupsSnapshot = await getDocs(collection(db, 'groups'));
         const groups = groupsSnapshot.docs
           .map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseGroup))
           .filter((group) => group.members?.includes(userUid));
         setUserGroups(groups);
+
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({
+            reels: reels.map(r => ({ ...r, timestamp: r.timestamp?.getTime?.() || r.timestamp })),
+            groups,
+            cachedAt: Date.now()
+          }));
+        } catch (cacheError) {
+          console.error('Error saving to cache:', cacheError);
+        }
       } catch (error) {
         console.error('Error fetching user data:', error);
       } finally {
