@@ -6,7 +6,6 @@ import {
   deleteDoc,
   query,
   where,
-  orderBy,
   onSnapshot,
   Timestamp,
 } from 'firebase/firestore';
@@ -35,11 +34,24 @@ export const sendMessage = async (
 export const getGroupMessages = async (groupId: string): Promise<FirebaseMessage[]> => {
   const q = query(
     collection(db, 'messages'),
-    where('groupId', '==', groupId),
-    orderBy('timestamp', 'asc')
+    where('groupId', '==', groupId)
   );
   const messagesSnapshot = await getDocs(q);
-  return messagesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseMessage));
+  const messages = messagesSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseMessage));
+  
+  return messages.sort((a, b) => {
+    const aTime = a.timestamp instanceof Timestamp 
+      ? a.timestamp.toMillis() 
+      : a.timestamp instanceof Date 
+        ? a.timestamp.getTime() 
+        : 0;
+    const bTime = b.timestamp instanceof Timestamp 
+      ? b.timestamp.toMillis() 
+      : b.timestamp instanceof Date 
+        ? b.timestamp.getTime() 
+        : 0;
+    return aTime - bTime;
+  });
 };
 
 export const deleteMessage = async (messageId: string): Promise<void> => {
@@ -52,12 +64,26 @@ export const onMessagesChange = (
 ): (() => void) => {
   const q = query(
     collection(db, 'messages'),
-    where('groupId', '==', groupId),
-    orderBy('timestamp', 'asc')
+    where('groupId', '==', groupId)
   );
 
   return onSnapshot(q, (snapshot) => {
     const messages = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseMessage));
-    callback(messages);
+    
+    const sortedMessages = messages.sort((a, b) => {
+      const aTime = a.timestamp instanceof Timestamp 
+        ? a.timestamp.toMillis() 
+        : a.timestamp instanceof Date 
+          ? a.timestamp.getTime() 
+          : 0;
+      const bTime = b.timestamp instanceof Timestamp 
+        ? b.timestamp.toMillis() 
+        : b.timestamp instanceof Date 
+          ? b.timestamp.getTime() 
+          : 0;
+      return aTime - bTime;
+    });
+    
+    callback(sortedMessages);
   });
 };

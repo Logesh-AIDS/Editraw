@@ -1,5 +1,5 @@
 import { useState, useEffect, memo } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -411,6 +411,9 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
     <>
       <Dialog open={isOpen} onOpenChange={onClose}>
         <DialogContent className="max-w-3xl max-h-[90vh]" data-testid="dialog-profile">
+          <DialogDescription className="sr-only">
+            View {isClient ? 'client' : 'editor'} profile details
+          </DialogDescription>
           <ScrollArea className="h-full pr-4">
             {isClient ? renderClientProfile() : renderEditorProfile()}
           </ScrollArea>
