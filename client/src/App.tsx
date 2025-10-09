@@ -45,7 +45,12 @@ function Router() {
     <Switch>
       <Route path="/" component={Landing} />
       <Route path="/login" component={Login} />
-      <Route path="/signup" component={Signup} />
+      <Route path="/signup/:type">
+        {(params) => <Signup type={params.type} />}
+      </Route>
+      <Route path="/signup">
+        {() => <Signup />}
+      </Route>
       <Route path="/home">
         {(params) => <ProtectedRoute component={Home} {...params} />}
       </Route>

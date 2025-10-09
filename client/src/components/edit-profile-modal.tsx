@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { updateUser } from "@/lib/firebaseUsers";
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -51,13 +51,14 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
     setIsSubmitting(true);
 
     try {
-      let payload: any = {};
+      let updates: any = {};
 
       if (isClient) {
         // Client profile update
-        payload = {
+        updates = {
           anonymousName,
           clientProfile: {
+            ...user?.clientProfile,
             editPreferences: clientBio,
             editorTypeNeeded,
           }
@@ -69,18 +70,19 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
           .map((s: string) => s.trim())
           .filter((s: string) => s.length > 0);
 
-        payload = {
+        updates = {
           firstName,
           lastName,
-          bio,
-          specialties: specialtiesArray,
-          title,
+          editorProfile: {
+            ...user?.editorProfile,
+            bio,
+            specialties: specialtiesArray,
+            title,
+          }
         };
       }
 
-      await apiRequest("POST", "/api/users/update-profile", payload);
-
-      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      await updateUser(user.uid, updates);
 
       toast({
         title: "Profile updated",
@@ -88,6 +90,7 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
       });
 
       onClose();
+      window.location.reload();
     } catch (error) {
       toast({
         title: "Error",

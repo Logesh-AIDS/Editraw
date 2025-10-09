@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,11 +25,21 @@ const signupSchema = z.object({
 
 type SignupFormData = z.infer<typeof signupSchema>;
 
-export default function Signup() {
+interface SignupProps {
+  type?: string;
+}
+
+export default function Signup({ type }: SignupProps) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<"client" | "editor">("client");
+
+  useEffect(() => {
+    if (type === "client" || type === "editor") {
+      setActiveTab(type);
+    }
+  }, [type]);
 
   const form = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
