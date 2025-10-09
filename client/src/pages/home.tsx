@@ -4,11 +4,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Users, Plus, MessageSquare } from "lucide-react";
+import { Search, Users, Plus, MessageSquare, User } from "lucide-react";
 import { FirebaseGroup } from "@/types/firebase";
 import { onGroupsChange, createGroup, joinGroup, leaveGroup } from "@/lib/firebaseGroups";
 import { CreateGroupModal } from "@/components/create-group-modal";
+import { ProfileModal } from "@/components/profile-modal";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
 
 export default function Home() {
@@ -16,6 +19,7 @@ export default function Home() {
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [groups, setGroups] = useState<FirebaseGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
 
@@ -90,11 +94,16 @@ export default function Home() {
     );
   }
 
-  const filteredGroups = groups.filter((group) =>
-    group.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const userGroups = groups.filter((group) => group.members.includes(user?.uid || ''));
+  // Sort groups: joined groups first, then others
+  const filteredGroups = groups
+    .filter((group) => group.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    .sort((a, b) => {
+      const aJoined = a.members.includes(user?.uid || '');
+      const bJoined = b.members.includes(user?.uid || '');
+      if (aJoined && !bJoined) return -1;
+      if (!aJoined && bJoined) return 1;
+      return 0;
+    });
 
   return (
     <AuthenticatedLayout>
@@ -103,15 +112,25 @@ export default function Home() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold text-primary">EditRaw</h1>
-          <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground">
-              {user?.name} ({user?.role})
-            </span>
-            <Link href="/profile">
-              <Button variant="outline" size="sm" data-testid="button-profile">
-                Profile
-              </Button>
-            </Link>
+          <div 
+            className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
+            onClick={() => setProfileModalOpen(true)}
+            data-testid="button-user-profile"
+          >
+            <div className="text-right">
+              <p className="text-sm font-medium" data-testid="text-username">
+                {user?.anonymousName || user?.name}
+              </p>
+              <p className="text-xs text-muted-foreground capitalize" data-testid="text-role">
+                {user?.role}
+              </p>
+            </div>
+            <Avatar className="w-10 h-10">
+              <AvatarImage src={user?.profilePic} />
+              <AvatarFallback className="bg-primary/10">
+                <User className="w-5 h-5" />
+              </AvatarFallback>
+            </Avatar>
           </div>
         </div>
 
@@ -130,58 +149,11 @@ export default function Home() {
           </div>
         </div>
 
-        {/* My Groups Section */}
-        {userGroups.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-2xl font-bold mb-4" data-testid="heading-my-groups">
-              My Groups
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {userGroups.map((group) => (
-                <Card key={group.id} className="hover:shadow-lg transition-shadow" data-testid={`card-group-${group.id}`}>
-                  <CardContent className="p-6">
-                    <div className="flex items-start justify-between mb-3">
-                      <Users className="w-8 h-8 text-primary" />
-                      <div className="text-sm text-muted-foreground">
-                        {group.members.length} members
-                      </div>
-                    </div>
-                    <h3 className="text-lg font-semibold mb-2" data-testid={`text-group-name-${group.id}`}>
-                      {group.name}
-                    </h3>
-                    <p className="text-sm text-muted-foreground mb-4">
-                      {group.description}
-                    </p>
-                    <div className="flex gap-2">
-                      <Link href={`/groups/${group.id}`} className="flex-1">
-                        <Button variant="default" size="sm" className="w-full" data-testid={`button-open-${group.id}`}>
-                          <MessageSquare className="w-4 h-4 mr-2" />
-                          Open Chat
-                        </Button>
-                      </Link>
-                      {!isAdmin && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleLeaveGroup(group.id)}
-                          data-testid={`button-leave-${group.id}`}
-                        >
-                          Leave
-                        </Button>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* All Groups */}
+        {/* Unified Groups Section - Joined groups appear at top */}
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-2xl font-bold" data-testid="heading-groups">
-              All Groups
+              Price Groups
             </h2>
             {isAdmin && (
               <Button
@@ -203,10 +175,21 @@ export default function Home() {
               {filteredGroups.map((group) => {
                 const isMember = group.members.includes(user?.uid || '');
                 return (
-                  <Card key={group.id} className="hover:shadow-lg transition-shadow" data-testid={`card-group-${group.id}`}>
+                  <Card 
+                    key={group.id} 
+                    className={`hover:shadow-lg transition-all ${isMember ? 'border-primary border-2' : ''}`}
+                    data-testid={`card-group-${group.id}`}
+                  >
                     <CardContent className="p-6">
                       <div className="flex items-start justify-between mb-3">
-                        <Users className="w-8 h-8 text-primary" />
+                        <div className="flex items-center gap-2">
+                          <Users className="w-8 h-8 text-primary" />
+                          {isMember && (
+                            <Badge variant="default" className="text-xs">
+                              Joined
+                            </Badge>
+                          )}
+                        </div>
                         <div className="text-sm text-muted-foreground">
                           {group.members.length} members
                         </div>
@@ -217,24 +200,38 @@ export default function Home() {
                       <p className="text-sm text-muted-foreground mb-4">
                         {group.description}
                       </p>
-                      {isMember ? (
-                        <Link href={`/groups/${group.id}`}>
-                          <Button variant="default" size="sm" className="w-full" data-testid={`button-open-${group.id}`}>
-                            <MessageSquare className="w-4 h-4 mr-2" />
-                            Open Chat
+                      <div className="flex gap-2">
+                        {isMember ? (
+                          <>
+                            <Link href={`/groups/${group.id}`} className="flex-1">
+                              <Button variant="default" size="sm" className="w-full" data-testid={`button-chat-${group.id}`}>
+                                <MessageSquare className="w-4 h-4 mr-2" />
+                                Open Chat
+                              </Button>
+                            </Link>
+                            {!isAdmin && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleLeaveGroup(group.id)}
+                                data-testid={`button-leave-${group.id}`}
+                              >
+                                Leave
+                              </Button>
+                            )}
+                          </>
+                        ) : (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => handleJoinGroup(group.id)}
+                            data-testid={`button-join-${group.id}`}
+                          >
+                            Join Group
                           </Button>
-                        </Link>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="w-full"
-                          onClick={() => handleJoinGroup(group.id)}
-                          data-testid={`button-join-${group.id}`}
-                        >
-                          Join Group
-                        </Button>
-                      )}
+                        )}
+                      </div>
                     </CardContent>
                   </Card>
                 );
@@ -247,6 +244,12 @@ export default function Home() {
         isOpen={createGroupModalOpen}
         onClose={() => setCreateGroupModalOpen(false)}
         onSubmit={handleCreateGroup}
+      />
+      <ProfileModal
+        isOpen={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        user={user}
+        isAdmin={user?.role === 'admin' || isAdmin}
       />
     </div>
     </AuthenticatedLayout>

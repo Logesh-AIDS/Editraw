@@ -6,6 +6,22 @@ export interface FirebaseUser {
   profilePic?: string;
   bio?: string;
   phone?: string;
+  anonymousName?: string;
+  firstName?: string;
+  lastName?: string;
+  editorProfile?: {
+    title?: string;
+    bio?: string;
+    specialties?: string[];
+    portfolioUrls?: string[];
+    rating?: number;
+    totalProjects?: number;
+    completionRate?: number;
+  };
+  clientProfile?: {
+    editPreferences?: string;
+    editorTypeNeeded?: string;
+  };
   createdAt: Date;
 }
 

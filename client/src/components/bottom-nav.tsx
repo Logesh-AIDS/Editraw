@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { Home, Film, User } from "lucide-react";
+import { Home, Film } from "lucide-react";
 
 export function BottomNav() {
   const [location] = useLocation();
@@ -7,7 +7,6 @@ export function BottomNav() {
   const navItems = [
     { path: "/home", icon: Home, label: "Home", testId: "nav-home" },
     { path: "/reels", icon: Film, label: "Reels", testId: "nav-reels" },
-    { path: "/profile", icon: User, label: "Profile", testId: "nav-profile" },
   ];
 
   return (
