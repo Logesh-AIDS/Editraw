@@ -1,0 +1,60 @@
+✅ 1. Check your .env file
+Open your project root folder and make sure the following environment variables exist:
+DATABASE_URL=postgresql://<username>:<password>@<host>:<port>/<database>?sslmode=require
+NEXTAUTH_URL=http://localhost:3000
+NEXTAUTH_SECRET=your_super_secret_key
+⚠️ Replace <username>, <password>, <host>, <port>, <database> with your actual Supabase or Railway PostgreSQL credentials.
+If you’re using Supabase, you can find this under:
+Dashboard → Project Settings → Database → Connection string → URI.
+✅ 2. Restart your backend / server
+After saving the .env file:
+Run these commands:
+npm run db:push
+npm run dev
+Confirm you see:
+✔ Database connected successfully
+✔ Server running on port 5000
+✅ 3. Check Authentication Session
+In your terminal or browser console, ensure after login you see:
+[Auth] Session active: true
+If not, clear cookies and log in again.
+This ensures your JWT/session token is valid before profile save requests.
+✅ 4. Confirm DB Tables Exist
+Use your DB client (like Supabase SQL Editor or pgAdmin) and check:
+users
+editor_profiles
+projects
+bids
+messages
+escrow_payments
+If they don’t exist, run again:
+npm run db:push
+✅ 5. Verify the /api/users/update-profile route
+In your backend folder (like /server/routes/users.ts or /pages/api/users/update-profile.ts),
+make sure the route is not commented out and accepts the logged-in user’s token.
+Once you’ve done these 5 steps and confirmed the backend is working again (no more 401 errors, DB connected),
+then you can move to the next stage prompt below 👇
+🚀 Next Stage Prompt (Best Prompt to Implement Optimized Profile)
+Use this after fixing your backend connection:
+Prompt:
+“In the EditRaw app, fix the profile page by optimizing the profile loading and integrating a smooth, Instagram-inspired editor profile.
+When the user clicks the Profile button, it should:
+Instantly load cached profile data (no white screen or spinner freeze).
+Fetch latest profile data asynchronously from the backend.
+Detect user role (Client or Editor) and render the respective layout.
+🔹 Editor Profile Layout:
+Display profile header with avatar, username, bio, and category.
+Include an Edit Profile button to update name, bio, or category.
+Show Upload Reel button — upload short videos to grid view.
+Below header, show a 3-column grid of uploaded reels (thumbnail preview).
+Add Project Section showing active and completed projects.
+Use lazy loading and skeletons for performance.
+🔹 Client Profile Layout:
+Minimal WhatsApp-style profile (anonymous avatar, anonymous username).
+Show their joined groups and posted projects.
+Admin (logeshalavandhan@gmail.com) can see full details (real name, number).
+🔹 Optimization:
+Cache last opened profile data in localStorage to prevent re-fetch lag.
+Use React Suspense + lazy imports for profile modal.
+Reduce DB calls by combining editor and user profile queries into one endpoint (/api/users/profile).
+The goal is to make the profile page load instantly, dynamically render by user role, and match the clean, smooth, responsive feel of modern social platforms like Instagram — with reels upload and project showcase integrated.”
