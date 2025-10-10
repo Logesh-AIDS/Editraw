@@ -3,19 +3,15 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload, LogOut, X } from "lucide-react";
+import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload, LogOut, X, BarChart3, Video } from "lucide-react";
 import { EditProfileModal } from "@/components/edit-profile-modal";
+import { UploadReelModal } from "@/components/upload-reel-modal";
 import { Card } from "@/components/ui/card";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
 import { FirebaseReel } from "@/types/firebase";
 import { uploadReel, deleteReel } from "@/lib/firebaseReels";
 import { collection, query, where, getDocs, orderBy } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { getAvatarEmoji } from "@/lib/avatarEmoji";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -736,7 +732,7 @@ export default function Profile() {
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2 mb-3">
             <Button 
               variant="secondary" 
               className="flex-1 bg-purple-600 hover:bg-purple-700 text-white border-0 rounded-lg font-medium"
@@ -751,6 +747,26 @@ export default function Profile() {
               data-testid="button-share-profile"
             >
               <UserCircle2 className="w-5 h-5" />
+            </Button>
+          </div>
+          
+          <div className="flex gap-2">
+            <Button 
+              variant="secondary" 
+              className="flex-1 bg-purple-600 hover:bg-purple-700 text-white border-0 rounded-lg font-medium flex items-center justify-center gap-2"
+              data-testid="button-view-stats"
+            >
+              <BarChart3 className="w-4 h-4" />
+              View Stats
+            </Button>
+            <Button 
+              variant="secondary" 
+              className="flex-1 bg-purple-600 hover:bg-purple-700 text-white border-0 rounded-lg font-medium flex items-center justify-center gap-2"
+              data-testid="button-post-reels"
+              onClick={() => setUploadModalOpen(true)}
+            >
+              <Video className="w-4 h-4" />
+              Post Reels
             </Button>
           </div>
         </div>
@@ -806,112 +822,27 @@ export default function Profile() {
         onProfileUpdated={handleProfileUpdate}
       />
 
-      <Dialog open={uploadModalOpen} onOpenChange={(open) => {
-        setUploadModalOpen(open);
-        if (!open) {
-          setSelectedFile(null);
-          setCaption("");
-          if (videoPreviewUrl) {
-            URL.revokeObjectURL(videoPreviewUrl);
-            setVideoPreviewUrl(null);
+      <UploadReelModal
+        isOpen={uploadModalOpen}
+        onClose={() => setUploadModalOpen(false)}
+        onUploadSuccess={async () => {
+          // Reload reels after upload
+          if (db && user) {
+            const userUid = (user as any).uid;
+            const q = query(
+              collection(db, 'reels'),
+              where('uploaderId', '==', userUid)
+            );
+            const reelsSnapshot = await getDocs(q);
+            const reels = reelsSnapshot.docs.map((doc) => ({ 
+              id: doc.id, 
+              ...doc.data() 
+            } as FirebaseReel));
+            reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+            setUserReels(reels);
           }
-          setVideoDuration(0);
-        }
-      }}>
-        <DialogContent className="sm:max-w-[600px]" data-testid="modal-upload-video">
-          <DialogHeader>
-            <DialogTitle>Upload Reel</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="video-file">Video File (MP4/MOV, max 60 seconds) *</Label>
-              <Input
-                id="video-file"
-                type="file"
-                accept="video/mp4,video/quicktime,video/x-m4v"
-                ref={fileInputRef}
-                onChange={handleFileSelect}
-                data-testid="input-video-file"
-              />
-              {selectedFile && (
-                <div className="text-sm text-muted-foreground space-y-1">
-                  <p>Selected: {selectedFile.name}</p>
-                  {videoDuration > 0 && (
-                    <p className="text-purple-400">Duration: {videoDuration.toFixed(1)}s</p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Video Preview */}
-            {videoPreviewUrl && (
-              <div className="space-y-2">
-                <Label>Preview</Label>
-                <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
-                  <video
-                    ref={videoPreviewRef}
-                    src={videoPreviewUrl}
-                    controls
-                    className="w-full h-full object-contain"
-                    data-testid="video-preview"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="caption">Caption (optional)</Label>
-              <Textarea
-                id="caption"
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="Add a caption to your reel..."
-                maxLength={500}
-                rows={3}
-                data-testid="input-caption"
-              />
-              <p className="text-xs text-muted-foreground text-right">
-                {caption.length}/500
-              </p>
-            </div>
-            {uploading && (
-              <div className="space-y-2">
-                <Label>Upload Progress</Label>
-                <Progress value={uploadProgress} data-testid="progress-upload" />
-                <p className="text-sm text-center text-purple-400 font-medium">{Math.round(uploadProgress)}%</p>
-              </div>
-            )}
-            <div className="flex gap-2 justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setUploadModalOpen(false);
-                  setSelectedFile(null);
-                  setCaption("");
-                  if (videoPreviewUrl) {
-                    URL.revokeObjectURL(videoPreviewUrl);
-                    setVideoPreviewUrl(null);
-                  }
-                  setVideoDuration(0);
-                }}
-                disabled={uploading}
-                data-testid="button-cancel"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleUpload}
-                disabled={!selectedFile || uploading || videoDuration > 60}
-                className="bg-purple-600 hover:bg-purple-700"
-                data-testid="button-upload-submit"
-              >
-                {uploading ? "Uploading..." : "Upload Reel"}
-              </Button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+        }}
+      />
 
       {/* Logout Confirmation Dialog */}
       <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
