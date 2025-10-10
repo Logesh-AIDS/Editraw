@@ -22,6 +22,24 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
+export default function Profile() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabType>('portfolio');
+  const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [caption, setCaption] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [userReels, setUserReels] = useState<FirebaseReel[]>([]);
+  const [reelsLoading, setReelsLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [showLogoutDialog, setShowLogoutDialog] = useState(false);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [videoDuration, setVideoDuration] = useState<number>(0);
+  const videoPreviewRef = useRef<HTMLVideoElement>(null);
 
   // Callback to refresh profile data after update
   const handleProfileUpdate = () => {
@@ -83,11 +101,67 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
   const mentions: any[] = [];
   const mentionsLoading = false;
 
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+      window.location.href = '/';
+    } catch (error) {
+      console.error('Logout failed:', error);
+      window.location.href = '/';
+    }
+  };
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.type.startsWith('video/')) {
+        // Validate file format
+        const validFormats = ['video/mp4', 'video/quicktime', 'video/x-m4v'];
+        if (!validFormats.includes(file.type)) {
+          toast({
+            title: "Invalid format",
+            description: "Please select an MP4 or MOV file",
+            variant: "destructive",
+          });
+          return;
+        }
+
+        // Revoke previous preview URL if exists
+        if (videoPreviewUrl) {
+          URL.revokeObjectURL(videoPreviewUrl);
+        }
+
         setSelectedFile(file);
+        
+        // Create preview URL
+        const url = URL.createObjectURL(file);
+        setVideoPreviewUrl(url);
+        
+        // Check video duration using a temporary video element
+        const tempVideo = document.createElement('video');
+        tempVideo.preload = 'metadata';
+        tempVideo.onloadedmetadata = () => {
+          const duration = tempVideo.duration;
+          setVideoDuration(duration);
+          
+          if (duration > 60) {
+            toast({
+              title: "Video too long",
+              description: "Please select a video that is 60 seconds or less",
+              variant: "destructive",
+            });
+            // Clean up the preview
+            URL.revokeObjectURL(url);
+            setSelectedFile(null);
+            setVideoPreviewUrl(null);
+            setVideoDuration(0);
+          }
+          // Note: We don't revoke the URL here anymore - it will be revoked when modal closes or upload succeeds
+        };
+        tempVideo.src = url;
       } else {
         toast({
           title: "Invalid file",
@@ -121,6 +195,11 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
       setSelectedFile(null);
       setCaption("");
       setUploadProgress(0);
+      if (videoPreviewUrl) {
+        URL.revokeObjectURL(videoPreviewUrl);
+        setVideoPreviewUrl(null);
+      }
+      setVideoDuration(0);
       
       // Reload reels
       if (db) {
@@ -554,13 +633,14 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
               Editor
             </span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button 
-              data-testid="button-add" 
-              className="p-1"
-              onClick={() => setUploadModalOpen(true)}
+              data-testid="button-logout-header" 
+              className="p-1 hover:bg-[#363636] rounded-full transition-colors"
+              onClick={() => setShowLogoutDialog(true)}
+              title="Logout"
             >
-              <Plus className="w-6 h-6" />
+              <LogOut className="w-5 h-5 text-red-400" />
             </button>
             <button data-testid="button-menu" className="p-1">
               <Menu className="w-6 h-6" />
@@ -694,29 +774,16 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
         </div>
 
         {renderTabContent()}
-
-        <div className="p-8 text-center">
-          <Button 
-            onClick={async () => {
-              try {
-                await fetch('/api/auth/logout', {
-                  method: 'POST',
-                  credentials: 'include',
-                });
-                window.location.href = '/';
-              } catch (error) {
-                console.error('Logout failed:', error);
-                window.location.href = '/';
-              }
-            }}
-            variant="ghost"
-            className="text-gray-400 hover:text-white"
-            data-testid="button-logout"
-          >
-            Sign Out
-          </Button>
-        </div>
       </div>
+
+      {/* Floating Upload Button */}
+      <button
+        onClick={() => setUploadModalOpen(true)}
+        className="fixed bottom-6 right-6 w-14 h-14 bg-gradient-to-br from-purple-600 to-pink-600 rounded-full shadow-lg hover:shadow-xl transform hover:scale-110 transition-all duration-200 flex items-center justify-center z-50"
+        data-testid="button-floating-upload"
+      >
+        <Plus className="w-7 h-7 text-white" />
+      </button>
 
       <EditProfileModal 
         isOpen={showEditModal}
@@ -725,45 +792,79 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
         onProfileUpdated={handleProfileUpdate}
       />
 
-      <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>
-        <DialogContent className="sm:max-w-[500px]" data-testid="modal-upload-video">
+      <Dialog open={uploadModalOpen} onOpenChange={(open) => {
+        setUploadModalOpen(open);
+        if (!open) {
+          setSelectedFile(null);
+          setCaption("");
+          if (videoPreviewUrl) {
+            URL.revokeObjectURL(videoPreviewUrl);
+            setVideoPreviewUrl(null);
+          }
+          setVideoDuration(0);
+        }
+      }}>
+        <DialogContent className="sm:max-w-[600px]" data-testid="modal-upload-video">
           <DialogHeader>
-            <DialogTitle>Upload Video</DialogTitle>
+            <DialogTitle>Upload Reel</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="video-file">Video File *</Label>
+              <Label htmlFor="video-file">Video File (MP4/MOV, max 60 seconds) *</Label>
               <Input
                 id="video-file"
                 type="file"
-                accept="video/*"
+                accept="video/mp4,video/quicktime,video/x-m4v"
                 ref={fileInputRef}
                 onChange={handleFileSelect}
                 data-testid="input-video-file"
               />
               {selectedFile && (
-                <p className="text-sm text-muted-foreground">
-                  Selected: {selectedFile.name}
-                </p>
+                <div className="text-sm text-muted-foreground space-y-1">
+                  <p>Selected: {selectedFile.name}</p>
+                  {videoDuration > 0 && (
+                    <p className="text-purple-400">Duration: {videoDuration.toFixed(1)}s</p>
+                  )}
+                </div>
               )}
             </div>
+
+            {/* Video Preview */}
+            {videoPreviewUrl && (
+              <div className="space-y-2">
+                <Label>Preview</Label>
+                <div className="relative bg-black rounded-lg overflow-hidden aspect-video">
+                  <video
+                    ref={videoPreviewRef}
+                    src={videoPreviewUrl}
+                    controls
+                    className="w-full h-full object-contain"
+                    data-testid="video-preview"
+                  />
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
-              <Label htmlFor="caption">Caption</Label>
+              <Label htmlFor="caption">Caption (optional)</Label>
               <Textarea
                 id="caption"
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
-                placeholder="Add a caption..."
+                placeholder="Add a caption to your reel..."
                 maxLength={500}
                 rows={3}
                 data-testid="input-caption"
               />
+              <p className="text-xs text-muted-foreground text-right">
+                {caption.length}/500
+              </p>
             </div>
             {uploading && (
               <div className="space-y-2">
                 <Label>Upload Progress</Label>
                 <Progress value={uploadProgress} data-testid="progress-upload" />
-                <p className="text-sm text-center">{Math.round(uploadProgress)}%</p>
+                <p className="text-sm text-center text-purple-400 font-medium">{Math.round(uploadProgress)}%</p>
               </div>
             )}
             <div className="flex gap-2 justify-end">
@@ -774,6 +875,11 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
                   setUploadModalOpen(false);
                   setSelectedFile(null);
                   setCaption("");
+                  if (videoPreviewUrl) {
+                    URL.revokeObjectURL(videoPreviewUrl);
+                    setVideoPreviewUrl(null);
+                  }
+                  setVideoDuration(0);
                 }}
                 disabled={uploading}
                 data-testid="button-cancel"
@@ -782,15 +888,38 @@ type TabType = 'portfolio' | 'liked' | 'mentions';
               </Button>
               <Button
                 onClick={handleUpload}
-                disabled={!selectedFile || uploading}
+                disabled={!selectedFile || uploading || videoDuration > 60}
+                className="bg-purple-600 hover:bg-purple-700"
                 data-testid="button-upload-submit"
               >
-                {uploading ? "Uploading..." : "Upload"}
+                {uploading ? "Uploading..." : "Upload Reel"}
               </Button>
             </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Logout Confirmation Dialog */}
+      <AlertDialog open={showLogoutDialog} onOpenChange={setShowLogoutDialog}>
+        <AlertDialogContent data-testid="dialog-logout-confirm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure you want to log out?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You will be redirected to the login screen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-logout">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-red-600 hover:bg-red-700"
+              data-testid="button-confirm-logout"
+            >
+              Log Out
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
     </AuthenticatedLayout>
   );
