@@ -33,6 +33,16 @@ export default function Profile() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [userReels, setUserReels] = useState<FirebaseReel[]>([]);
   const [reelsLoading, setReelsLoading] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Callback to refresh profile data after update
+  const handleProfileUpdate = () => {
+    // Force a re-render with updated data
+    setRefreshKey(prev => prev + 1);
+    // The Firebase onAuthChange listener in AuthContext will pick up changes
+    // after a brief moment, or we can manually trigger a window location update
+    // without reload by using the router
+  };
 
   if (!user) {
     return <div>Loading...</div>;
@@ -534,6 +544,7 @@ export default function Profile() {
           isOpen={showEditModal}
           onClose={() => setShowEditModal(false)}
           user={user}
+          onProfileUpdated={handleProfileUpdate}
         />
       </div>
       </AuthenticatedLayout>
@@ -723,6 +734,7 @@ export default function Profile() {
         isOpen={showEditModal}
         onClose={() => setShowEditModal(false)}
         user={user}
+        onProfileUpdated={handleProfileUpdate}
       />
 
       <Dialog open={uploadModalOpen} onOpenChange={setUploadModalOpen}>

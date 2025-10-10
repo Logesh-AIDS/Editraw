@@ -7,11 +7,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { updateUser } from "@/lib/firebaseUsers";
+import { useMutation } from "@tanstack/react-query";
+import { getCurrentUser } from "@/lib/firebaseAuth";
+import { auth } from "@/lib/firebase";
 
 interface EditProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: any;
+  onProfileUpdated?: () => void;
 }
 
 const EDITOR_TYPES = [
@@ -25,7 +29,7 @@ const EDITOR_TYPES = [
   { value: "music-video", label: "Music Video" },
 ];
 
-export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProps) {
+export function EditProfileModal({ isOpen, onClose, user, onProfileUpdated }: EditProfileModalProps) {
   const { toast } = useToast();
   const isEditor = user?.role === 'editor';
   const isClient = user?.role === 'client';
@@ -43,63 +47,79 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
   const [specialties, setSpecialties] = useState(
     user?.editorProfile?.specialties?.join(", ") || ""
   );
-  
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    try {
-      let updates: any = {};
-
-      if (isClient) {
-        // Client profile update
-        updates = {
-          anonymousName,
-          clientProfile: {
-            ...user?.clientProfile,
-            editPreferences: clientBio,
-            editorTypeNeeded,
-          }
-        };
-      } else if (isEditor) {
-        // Editor profile update
-        const specialtiesArray = specialties
-          .split(",")
-          .map((s: string) => s.trim())
-          .filter((s: string) => s.length > 0);
-
-        updates = {
-          firstName,
-          lastName,
-          editorProfile: {
-            ...user?.editorProfile,
-            bio,
-            specialties: specialtiesArray,
-            title,
-          }
-        };
-      }
-
+  // Use React Query mutation for profile updates
+  const updateProfileMutation = useMutation({
+    mutationFn: async (updates: any) => {
       await updateUser(user.uid, updates);
-
+      
+      // Fetch the updated user data from Firebase
+      if (auth?.currentUser) {
+        const updatedUser = await getCurrentUser(auth.currentUser);
+        return updatedUser;
+      }
+      return null;
+    },
+    onSuccess: (updatedUser) => {
       toast({
         title: "Profile updated",
         description: "Your profile has been updated successfully.",
       });
 
-      onClose();
-      window.location.reload();
-    } catch (error) {
+      // Trigger a refresh in the parent component if callback provided
+      if (onProfileUpdated) {
+        onProfileUpdated();
+      }
+
+      // Small delay to allow Firebase to sync, then close modal
+      setTimeout(() => {
+        onClose();
+      }, 300);
+    },
+    onError: (error: any) => {
       toast({
         title: "Error",
-        description: "Failed to update profile. Please try again.",
+        description: error.message || "Failed to update profile. Please try again.",
         variant: "destructive",
       });
-    } finally {
-      setIsSubmitting(false);
     }
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    let updates: any = {};
+
+    if (isClient) {
+      // Client profile update
+      updates = {
+        anonymousName,
+        clientProfile: {
+          ...user?.clientProfile,
+          editPreferences: clientBio,
+          editorTypeNeeded,
+        }
+      };
+    } else if (isEditor) {
+      // Editor profile update
+      const specialtiesArray = specialties
+        .split(",")
+        .map((s: string) => s.trim())
+        .filter((s: string) => s.length > 0);
+
+      updates = {
+        firstName,
+        lastName,
+        editorProfile: {
+          ...user?.editorProfile,
+          bio,
+          specialties: specialtiesArray,
+          title,
+        }
+      };
+    }
+
+    updateProfileMutation.mutate(updates);
   };
 
   return (
@@ -253,11 +273,11 @@ export function EditProfileModal({ isOpen, onClose, user }: EditProfileModalProp
             </Button>
             <Button
               type="submit"
-              disabled={isSubmitting}
+              disabled={updateProfileMutation.isPending}
               className={`flex-1 ${isClient ? 'bg-purple-600 hover:bg-purple-700' : 'bg-primary hover:bg-primary/90'} text-white`}
               data-testid="button-save"
             >
-              {isSubmitting ? "Saving..." : "Save"}
+              {updateProfileMutation.isPending ? "Saving..." : "Save"}
             </Button>
           </div>
         </form>
