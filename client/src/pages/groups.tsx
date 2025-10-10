@@ -12,6 +12,7 @@ import { getGroup } from "@/lib/firebaseGroups";
 import { onMessagesChange, sendMessage, deleteMessage } from "@/lib/firebaseMessages";
 import { getUser } from "@/lib/firebaseUsers";
 import { format } from "date-fns";
+import { Timestamp } from "firebase/firestore";
 
 export default function Groups() {
   const params = useParams<{ groupId: string }>();
@@ -109,6 +110,36 @@ export default function Groups() {
     return "Anonymous Client";
   };
 
+  const formatMessageTimestamp = (timestamp: any): string => {
+    try {
+      // Handle null or undefined
+      if (!timestamp) {
+        return "Just now";
+      }
+
+      // Convert Firestore Timestamp to JS Date if needed
+      let date: Date;
+      if (timestamp instanceof Timestamp) {
+        date = timestamp.toDate();
+      } else if (timestamp instanceof Date) {
+        date = timestamp;
+      } else {
+        return "Just now";
+      }
+
+      // Validate the date
+      if (isNaN(date.getTime())) {
+        return "Just now";
+      }
+
+      // Format the date
+      return format(date, "MMM d, h:mm a");
+    } catch (error) {
+      console.error("Error formatting timestamp:", error);
+      return "Unknown time";
+    }
+  };
+
   if (!group) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -179,7 +210,7 @@ export default function Groups() {
                         {getSenderName(message.senderId)}
                       </span>
                       <span className="text-xs text-muted-foreground">
-                        {format(message.timestamp, "MMM d, h:mm a")}
+                        {formatMessageTimestamp(message.timestamp)}
                       </span>
                     </div>
                     <Card className={`inline-block p-3 ${isOwnMessage ? "bg-primary text-primary-foreground" : ""}`}>
