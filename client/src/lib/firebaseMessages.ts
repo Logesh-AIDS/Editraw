@@ -18,6 +18,8 @@ export const sendMessage = async (
   messageText: string,
   messageType: 'text' | 'reel' = 'text'
 ): Promise<string> => {
+  if (!db) throw new Error('Firebase not initialized');
+  
   const messageRef = doc(collection(db, 'messages'));
   const messageData: Omit<FirebaseMessage, 'id'> = {
     groupId,
@@ -32,6 +34,8 @@ export const sendMessage = async (
 };
 
 export const getGroupMessages = async (groupId: string): Promise<FirebaseMessage[]> => {
+  if (!db) throw new Error('Firebase not initialized');
+  
   const q = query(
     collection(db, 'messages'),
     where('groupId', '==', groupId)
@@ -55,6 +59,7 @@ export const getGroupMessages = async (groupId: string): Promise<FirebaseMessage
 };
 
 export const deleteMessage = async (messageId: string): Promise<void> => {
+  if (!db) throw new Error('Firebase not initialized');
   await deleteDoc(doc(db, 'messages', messageId));
 };
 
@@ -62,6 +67,8 @@ export const onMessagesChange = (
   groupId: string,
   callback: (messages: FirebaseMessage[]) => void
 ): (() => void) => {
+  if (!db) throw new Error('Firebase not initialized');
+  
   const q = query(
     collection(db, 'messages'),
     where('groupId', '==', groupId)
