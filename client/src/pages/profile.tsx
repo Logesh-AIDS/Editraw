@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload } from "lucide-react";
+import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload, LogOut, X } from "lucide-react";
 import { EditProfileModal } from "@/components/edit-profile-modal";
 import { Card } from "@/components/ui/card";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
@@ -18,23 +18,10 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { getAvatarEmoji } from "@/lib/avatarEmoji";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
-export default function Profile() {
-  const { user } = useAuth();
-  const { toast } = useToast();
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [activeTab, setActiveTab] = useState<TabType>('portfolio');
-  const [uploadModalOpen, setUploadModalOpen] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [caption, setCaption] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [userReels, setUserReels] = useState<FirebaseReel[]>([]);
-  const [reelsLoading, setReelsLoading] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
 
   // Callback to refresh profile data after update
   const handleProfileUpdate = () => {
