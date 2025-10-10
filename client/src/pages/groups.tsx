@@ -13,6 +13,7 @@ import { onMessagesChange, sendMessage, deleteMessage } from "@/lib/firebaseMess
 import { getUser } from "@/lib/firebaseUsers";
 import { format } from "date-fns";
 import { Timestamp } from "firebase/firestore";
+import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 export default function Groups() {
   const params = useParams<{ groupId: string }>();
@@ -244,8 +245,8 @@ export default function Groups() {
                   {/* Show avatar only when sender changes or first message */}
                   {showAvatar ? (
                     <Avatar className="w-8 h-8">
-                      <AvatarFallback>
-                        {getSenderName(message.senderId)[0]}
+                      <AvatarFallback className="text-lg">
+                        {getAvatarEmoji(message.senderId)}
                       </AvatarFallback>
                     </Avatar>
                   ) : (

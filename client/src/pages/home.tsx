@@ -13,6 +13,7 @@ import { onGroupsChange, createGroup, joinGroup, leaveGroup } from "@/lib/fireba
 import { CreateGroupModal } from "@/components/create-group-modal";
 import { ProfileModal } from "@/components/profile-modal";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
+import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 export default function Home() {
   const { user, loading, isAdmin } = useAuth();
@@ -127,8 +128,8 @@ export default function Home() {
             </div>
             <Avatar className="w-10 h-10">
               <AvatarImage src={user?.profilePic} />
-              <AvatarFallback className="bg-primary/10">
-                <User className="w-5 h-5" />
+              <AvatarFallback className="text-xl">
+                {getAvatarEmoji(user?.uid || user?.email || 'user')}
               </AvatarFallback>
             </Avatar>
           </div>

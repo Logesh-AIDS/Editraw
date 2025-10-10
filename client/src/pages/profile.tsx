@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
@@ -317,8 +318,8 @@ export default function Profile() {
                     <div className="flex items-center gap-2 mb-2">
                       <Avatar className="w-8 h-8">
                         <AvatarImage src={mention.mentioner?.profileImageUrl} />
-                        <AvatarFallback className="bg-gray-700 text-white text-xs">
-                          {mention.mentioner?.anonymousName?.charAt(0).toUpperCase() || 'U'}
+                        <AvatarFallback className="text-sm">
+                          {getAvatarEmoji(mention.mentioner?.uid || mention.mentioner?.email || 'user')}
                         </AvatarFallback>
                       </Avatar>
                       <span className="text-sm text-gray-300">
@@ -418,8 +419,8 @@ export default function Profile() {
               {/* Avatar */}
               <Avatar className="w-32 h-32 mb-4 border-4 border-[#363636]" data-testid="avatar-profile">
                 <AvatarImage src={(user as any).profileImageUrl} />
-                <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-500 text-white text-5xl font-bold">
-                  {anonymousName.charAt(0).toUpperCase()}
+                <AvatarFallback className="text-6xl">
+                  {getAvatarEmoji((user as any).uid || (user as any).email || 'user')}
                 </AvatarFallback>
               </Avatar>
 
@@ -584,8 +585,8 @@ export default function Profile() {
           <div className="flex items-start gap-6 mb-4">
             <Avatar className="w-20 h-20 border-2 border-purple-500" data-testid="avatar-profile">
               <AvatarImage src={(user as any).profileImageUrl} />
-              <AvatarFallback className="bg-gradient-to-br from-purple-500 to-pink-500 text-white text-2xl font-bold">
-                {((user as any).firstName || anonymousName).charAt(0).toUpperCase()}
+              <AvatarFallback className="text-4xl">
+                {getAvatarEmoji((user as any).uid || (user as any).email || 'user')}
               </AvatarFallback>
             </Avatar>
 

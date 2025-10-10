@@ -24,6 +24,7 @@ import { EditProfileModal } from "./edit-profile-modal";
 import { FirebaseReel, FirebaseGroup } from "@/types/firebase";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 interface ProfileModalProps {
   isOpen: boolean;
@@ -146,8 +147,8 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
       <div className="flex items-start gap-6">
         <Avatar className="w-24 h-24">
           <AvatarImage src={user.profilePic} />
-          <AvatarFallback className="text-2xl bg-purple-100 text-purple-700">
-            <User className="w-12 h-12" />
+          <AvatarFallback className="text-5xl">
+            {getAvatarEmoji(user.uid || user.email || 'client')}
           </AvatarFallback>
         </Avatar>
         
@@ -247,8 +248,8 @@ export const ProfileModal = memo(function ProfileModal({ isOpen, onClose, user, 
         <div className="flex items-start gap-6">
           <Avatar className="w-24 h-24">
             <AvatarImage src={user.profilePic} />
-            <AvatarFallback className="text-2xl bg-primary/10">
-              {user.name?.[0]?.toUpperCase() || 'E'}
+            <AvatarFallback className="text-5xl">
+              {getAvatarEmoji(user.uid || user.email || 'editor')}
             </AvatarFallback>
           </Avatar>
           

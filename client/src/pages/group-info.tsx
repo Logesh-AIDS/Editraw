@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { FirebaseGroup, FirebaseUser } from "@/types/firebase";
 import { getGroup, updateGroup, leaveGroup, removeMember } from "@/lib/firebaseGroups";
 import { getUser } from "@/lib/firebaseUsers";
+import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 export default function GroupInfo() {
   const params = useParams<{ groupId: string }>();
@@ -173,8 +174,8 @@ export default function GroupInfo() {
           <CardHeader>
             <div className="flex items-center gap-4">
               <Avatar className="w-20 h-20">
-                <AvatarFallback>
-                  <Users className="w-10 h-10" />
+                <AvatarFallback className="text-4xl">
+                  {getAvatarEmoji(group?.id || 'group')}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1">
@@ -312,7 +313,7 @@ export default function GroupInfo() {
 
                   if (!isAdmin && isClient) {
                     displayName = 'Anonymous Client';
-                    displayInfo = 'Client';
+                    displayInfo = 'client';
                   }
 
                   return (
@@ -322,8 +323,8 @@ export default function GroupInfo() {
                       data-testid={`member-${member.uid}`}
                     >
                       <Avatar className="w-10 h-10">
-                        <AvatarFallback>
-                          {displayName[0]}
+                        <AvatarFallback className="text-lg">
+                          {getAvatarEmoji(member.uid || member.email || 'member')}
                         </AvatarFallback>
                       </Avatar>
                       <div className="flex-1">
