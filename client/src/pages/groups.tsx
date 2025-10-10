@@ -140,6 +140,44 @@ export default function Groups() {
     }
   };
 
+  // Helper function to determine if timestamp should be shown
+  const shouldShowTimestamp = (currentMessage: FirebaseMessage, previousMessage: FirebaseMessage | null): boolean => {
+    // Always show for first message
+    if (!previousMessage) return true;
+
+    // Show if sender changed
+    if (currentMessage.senderId !== previousMessage.senderId) return true;
+
+    // Show if there's a time gap of more than 5 minutes
+    try {
+      const currentTime = currentMessage.timestamp instanceof Timestamp 
+        ? currentMessage.timestamp.toDate() 
+        : currentMessage.timestamp instanceof Date 
+          ? currentMessage.timestamp 
+          : null;
+      
+      const previousTime = previousMessage.timestamp instanceof Timestamp 
+        ? previousMessage.timestamp.toDate() 
+        : previousMessage.timestamp instanceof Date 
+          ? previousMessage.timestamp 
+          : null;
+
+      if (currentTime && previousTime) {
+        const timeDiffMinutes = (currentTime.getTime() - previousTime.getTime()) / (1000 * 60);
+        if (timeDiffMinutes > 5) return true;
+
+        // Show if it's a different day
+        const currentDay = currentTime.toDateString();
+        const previousDay = previousTime.toDateString();
+        if (currentDay !== previousDay) return true;
+      }
+    } catch (error) {
+      console.error("Error comparing timestamps:", error);
+    }
+
+    return false;
+  };
+
   if (!group) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -191,31 +229,46 @@ export default function Groups() {
               <p className="text-muted-foreground">No messages yet. Start the conversation!</p>
             </div>
           ) : (
-            messages.map((message) => {
+            messages.map((message, index) => {
               const isOwnMessage = message.senderId === user?.uid;
+              const previousMessage = index > 0 ? messages[index - 1] : null;
+              const showTimestamp = shouldShowTimestamp(message, previousMessage);
+              const showAvatar = !previousMessage || previousMessage.senderId !== message.senderId;
+              
               return (
                 <div
                   key={message.id}
-                  className={`flex gap-3 ${isOwnMessage ? "flex-row-reverse" : ""}`}
+                  className={`flex gap-3 ${isOwnMessage ? "flex-row-reverse" : ""} ${!showTimestamp ? "mt-1" : ""}`}
                   data-testid={`message-${message.id}`}
                 >
-                  <Avatar className="w-8 h-8">
-                    <AvatarFallback>
-                      {getSenderName(message.senderId)[0]}
-                    </AvatarFallback>
-                  </Avatar>
+                  {/* Show avatar only when sender changes or first message */}
+                  {showAvatar ? (
+                    <Avatar className="w-8 h-8">
+                      <AvatarFallback>
+                        {getSenderName(message.senderId)[0]}
+                      </AvatarFallback>
+                    </Avatar>
+                  ) : (
+                    <div className="w-8" /> // Spacer to maintain alignment
+                  )}
+                  
                   <div className={`flex-1 ${isOwnMessage ? "text-right" : ""}`}>
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className="text-sm font-medium">
-                        {getSenderName(message.senderId)}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatMessageTimestamp(message.timestamp)}
-                      </span>
-                    </div>
+                    {/* Only show sender name and timestamp when there's a discontinuity */}
+                    {showTimestamp && (
+                      <div className={`flex items-center gap-2 mb-1 ${isOwnMessage ? "justify-end" : ""}`}>
+                        <span className="text-sm font-medium">
+                          {getSenderName(message.senderId)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatMessageTimestamp(message.timestamp)}
+                        </span>
+                      </div>
+                    )}
+                    
                     <Card className={`inline-block p-3 ${isOwnMessage ? "bg-primary text-primary-foreground" : ""}`}>
                       <p className="text-sm">{message.messageText}</p>
                     </Card>
+                    
                     {isAdmin && (
                       <Button
                         variant="ghost"
