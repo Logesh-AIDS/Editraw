@@ -20,6 +20,9 @@ export const uploadReel = async (
   caption: string,
   onProgress?: (progress: number) => void
 ): Promise<string> => {
+  if (!storage) throw new Error('Firebase Storage not initialized');
+  if (!db) throw new Error('Firebase Firestore not initialized');
+  
   const fileRef = ref(storage, `reels/${Date.now()}_${file.name}`);
   const uploadTask = uploadBytesResumable(fileRef, file);
 
@@ -34,6 +37,11 @@ export const uploadReel = async (
         reject(error);
       },
       async () => {
+        if (!db) {
+          reject(new Error('Firebase Firestore not initialized'));
+          return;
+        }
+        
         const videoURL = await getDownloadURL(uploadTask.snapshot.ref);
         const reelRef = doc(collection(db, 'reels'));
         const reelData: Omit<FirebaseReel, 'id'> = {
@@ -52,6 +60,8 @@ export const uploadReel = async (
 };
 
 export const getGroupReels = async (groupId: string): Promise<FirebaseReel[]> => {
+  if (!db) throw new Error('Firebase Firestore not initialized');
+  
   const q = query(
     collection(db, 'reels'),
     where('groupId', '==', groupId),
@@ -62,12 +72,17 @@ export const getGroupReels = async (groupId: string): Promise<FirebaseReel[]> =>
 };
 
 export const getAllReels = async (): Promise<FirebaseReel[]> => {
+  if (!db) throw new Error('Firebase Firestore not initialized');
+  
   const q = query(collection(db, 'reels'), orderBy('timestamp', 'desc'));
   const reelsSnapshot = await getDocs(q);
   return reelsSnapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as FirebaseReel));
 };
 
 export const deleteReel = async (reelId: string, videoURL: string): Promise<void> => {
+  if (!db) throw new Error('Firebase Firestore not initialized');
+  if (!storage) throw new Error('Firebase Storage not initialized');
+  
   await deleteDoc(doc(db, 'reels', reelId));
   
   try {
@@ -86,6 +101,8 @@ export const onReelsChange = (
   groupId: string,
   callback: (reels: FirebaseReel[]) => void
 ): (() => void) => {
+  if (!db) throw new Error('Firebase Firestore not initialized');
+  
   const q = query(
     collection(db, 'reels'),
     where('groupId', '==', groupId),
