@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useAuth } from "@/hooks/useAuth";
-import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Plus, Menu, Grid3x3, Clapperboard, BookmarkIcon, UserCircle2, Star, Award, Heart, Mail, Phone, MessageSquare, Upload, LogOut, X, BarChart3, Video } from "lucide-react";
@@ -19,7 +18,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 type TabType = 'portfolio' | 'liked' | 'mentions';
 
 export default function Profile() {
-  const { user, isLoading } = useAuth();
+  const { user, loading: isLoading, isAdmin, signOut } = useAuth();
   const { toast } = useToast();
   const [showEditModal, setShowEditModal] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('portfolio');
@@ -64,7 +63,7 @@ export default function Profile() {
     return null;
   }
 
-  const isAdmin = (user as any).role === 'admin';
+  // isAdmin is already provided by useAuth hook
   const anonymousName = (user as any).anonymousName || "Anonymous User";
   const displayName = isAdmin ? ((user as any).firstName || "User Name") : anonymousName;
   const userRole = (user as any).role;
@@ -89,12 +88,20 @@ export default function Profile() {
           where('uploaderId', '==', userUid)
         );
         const reelsSnapshot = await getDocs(q);
-        const reels = reelsSnapshot.docs.map((doc) => ({ 
-          id: doc.id, 
-          ...doc.data() 
-        } as FirebaseReel));
+        const reels = reelsSnapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            ...data,
+            timestamp: data.timestamp?.toDate ? data.timestamp.toDate() : data.timestamp
+          } as FirebaseReel;
+        });
         // Sort in JavaScript instead of Firestore to avoid index requirement
-        reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+        reels.sort((a, b) => {
+          const aTime = a.timestamp instanceof Date ? a.timestamp.getTime() : 0;
+          const bTime = b.timestamp instanceof Date ? b.timestamp.getTime() : 0;
+          return bTime - aTime;
+        });
         setUserReels(reels);
       } catch (error) {
         console.error('Error fetching reels:', error);
@@ -113,14 +120,14 @@ export default function Profile() {
 
   const handleLogout = async () => {
     try {
-      await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      window.location.href = '/';
+      await signOut();
     } catch (error) {
       console.error('Logout failed:', error);
-      window.location.href = '/';
+      toast({
+        title: "Error",
+        description: "Failed to logout. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -252,11 +259,19 @@ export default function Profile() {
           where('uploaderId', '==', userUid)
         );
         const reelsSnapshot = await getDocs(q);
-        const reels = reelsSnapshot.docs.map((doc) => ({ 
-          id: doc.id, 
-          ...doc.data() 
-        } as FirebaseReel));
-        reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+        const reels = reelsSnapshot.docs.map((doc) => {
+          const data = doc.data();
+          return {
+            id: doc.id,
+            ...data,
+            timestamp: data.timestamp?.toDate ? data.timestamp.toDate() : data.timestamp
+          } as FirebaseReel;
+        });
+        reels.sort((a, b) => {
+          const aTime = a.timestamp instanceof Date ? a.timestamp.getTime() : 0;
+          const bTime = b.timestamp instanceof Date ? b.timestamp.getTime() : 0;
+          return bTime - aTime;
+        });
         setUserReels(reels);
       }
     } catch (error: any) {
@@ -825,6 +840,8 @@ export default function Profile() {
       <UploadReelModal
         isOpen={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
+        userId={(user as any)?.uid}
+        groupId=""
         onUploadSuccess={async () => {
           // Reload reels after upload
           if (db && user) {
@@ -834,11 +851,19 @@ export default function Profile() {
               where('uploaderId', '==', userUid)
             );
             const reelsSnapshot = await getDocs(q);
-            const reels = reelsSnapshot.docs.map((doc) => ({ 
-              id: doc.id, 
-              ...doc.data() 
-            } as FirebaseReel));
-            reels.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+            const reels = reelsSnapshot.docs.map((doc) => {
+              const data = doc.data();
+              return {
+                id: doc.id,
+                ...data,
+                timestamp: data.timestamp?.toDate ? data.timestamp.toDate() : data.timestamp
+              } as FirebaseReel;
+            });
+            reels.sort((a, b) => {
+              const aTime = a.timestamp instanceof Date ? a.timestamp.getTime() : 0;
+              const bTime = b.timestamp instanceof Date ? b.timestamp.getTime() : 0;
+              return bTime - aTime;
+            });
             setUserReels(reels);
           }
         }}
