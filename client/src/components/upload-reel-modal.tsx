@@ -6,14 +6,17 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
+import { uploadReel } from "@/lib/firebaseReels";
 
 interface UploadReelModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUploadSuccess?: () => void;
+  userId?: string;
+  groupId?: string;
 }
 
-export function UploadReelModal({ isOpen, onClose, onUploadSuccess }: UploadReelModalProps) {
+export function UploadReelModal({ isOpen, onClose, onUploadSuccess, userId = "", groupId = "" }: UploadReelModalProps) {
   const { toast } = useToast();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [caption, setCaption] = useState("");
@@ -77,15 +80,24 @@ export function UploadReelModal({ isOpen, onClose, onUploadSuccess }: UploadReel
   };
 
   const handleUpload = async () => {
-    if (!selectedFile) return;
+    if (!selectedFile || !userId) {
+      toast({
+        title: "Error",
+        description: "User not authenticated or no file selected",
+        variant: "destructive",
+      });
+      return;
+    }
 
     setUploading(true);
     try {
-      // Simulate upload progress
-      for (let i = 0; i <= 100; i += 10) {
-        setUploadProgress(i);
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
+      await uploadReel(
+        selectedFile,
+        userId,
+        groupId,
+        caption,
+        (progress) => setUploadProgress(progress)
+      );
 
       toast({
         title: "Success",
