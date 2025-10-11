@@ -4,6 +4,20 @@
 
 EditRaw is a web platform that connects freelance video editors with clients through an anonymous, group-based marketplace. The platform uses a Telegram-like interface where users join price-category groups to post projects and submit bids. It features role-based access (client/editor/admin), real-time communication via WebSockets, and secure project management with escrow payments.
 
+## Recent Changes
+
+**Date: October 11, 2025**
+- **Firebase Integration Enhanced**: Fixed Firebase null check issues across firebaseReels.ts for improved type safety
+- **Upload Functionality**: Integrated UploadReelModal with actual Firebase Storage upload (previously was simulated)
+- **Profile Page Updates**: 
+  - Fixed Firestore timestamp conversion to properly handle Date objects when sorting reels
+  - Updated to use Firebase AuthContext instead of backend API auth
+  - Integrated Firebase signOut for logout functionality
+- **Navigation Updates**: 
+  - Removed profile button from home page header
+  - Added profile navigation to bottom nav bar for better accessibility
+- **Authentication**: Aligned profile page to use Firebase authentication throughout for consistency
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
