@@ -4,23 +4,19 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Users, Plus, MessageSquare, User } from "lucide-react";
+import { Search, Users, Plus, MessageSquare } from "lucide-react";
 import { FirebaseGroup } from "@/types/firebase";
 import { onGroupsChange, createGroup, joinGroup, leaveGroup } from "@/lib/firebaseGroups";
 import { CreateGroupModal } from "@/components/create-group-modal";
-import { ProfileModal } from "@/components/profile-modal";
 import { AuthenticatedLayout } from "@/components/authenticated-layout";
-import { getAvatarEmoji } from "@/lib/avatarEmoji";
 
 export default function Home() {
   const { user, loading, isAdmin } = useAuth();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [createGroupModalOpen, setCreateGroupModalOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [groups, setGroups] = useState<FirebaseGroup[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
 
@@ -113,26 +109,6 @@ export default function Home() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <h1 className="text-3xl font-bold text-primary">EditRaw</h1>
-          <div 
-            className="flex items-center gap-3 cursor-pointer hover:opacity-80 transition-opacity"
-            onClick={() => setProfileModalOpen(true)}
-            data-testid="button-user-profile"
-          >
-            <div className="text-right">
-              <p className="text-sm font-medium" data-testid="text-username">
-                {user?.anonymousName || user?.name}
-              </p>
-              <p className="text-xs text-muted-foreground capitalize" data-testid="text-role">
-                {user?.role}
-              </p>
-            </div>
-            <Avatar className="w-10 h-10">
-              <AvatarImage src={user?.profilePic} />
-              <AvatarFallback className="text-xl">
-                {getAvatarEmoji(user?.uid || user?.email || 'user')}
-              </AvatarFallback>
-            </Avatar>
-          </div>
         </div>
 
         {/* Search Bar */}
@@ -245,12 +221,6 @@ export default function Home() {
         isOpen={createGroupModalOpen}
         onClose={() => setCreateGroupModalOpen(false)}
         onSubmit={handleCreateGroup}
-      />
-      <ProfileModal
-        isOpen={profileModalOpen}
-        onClose={() => setProfileModalOpen(false)}
-        user={user}
-        isAdmin={user?.role === 'admin' || isAdmin}
       />
     </div>
     </AuthenticatedLayout>
