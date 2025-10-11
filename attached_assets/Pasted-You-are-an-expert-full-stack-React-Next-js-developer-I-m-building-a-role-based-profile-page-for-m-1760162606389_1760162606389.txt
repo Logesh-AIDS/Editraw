@@ -1,0 +1,109 @@
+You are an expert full-stack React + Next.js developer.
+I’m building a role-based profile page for my web app EditRaw, where users can be Clients or Editors, and each has a completely different layout.
+The app uses Next.js (TypeScript), TailwindCSS, Firebase (Auth + Firestore + Storage), and shadcn/ui components.
+Your task: Build an optimized /profile.tsx page according to the detailed structure below.
+🧠 Functional Requirements
+Detect the logged-in user via useAuth() hook.
+Fetch user role (client, editor, admin) from Firestore.
+Render completely different profile layouts depending on the role.
+Implement all modals, dialogs, and states listed below.
+Integrate with Firestore for user data and reels data (real-time updates).
+Fully responsive and performant.
+🧩 Architecture & States
+States
+showEditModal: boolean — controls EditProfileModal
+uploadModalOpen: boolean — controls UploadReelModal
+activeTab: 'portfolio' | 'liked' | 'mentions'
+userReels: FirebaseReel[]
+reelsLoading: boolean
+showLogoutDialog: boolean
+Data
+Fetch profile info from users/{uid}
+Fetch user reels from reels collection, filter by userId
+Sort reels by timestamp desc
+Real-time updates with onSnapshot
+👤 CLIENT PROFILE (WhatsApp-inspired)
+Header: Simple title “Profile” + menu icon.
+Profile Info Card:
+[Avatar 32x32]
+Anonymous username shown publicly (e.g., “Client_92a3”)
+Real name visible only to admin (role === 'admin')
+Bio section + “Looking for: [Editor Type]”
+Edit Profile + Share buttons
+Info Cards:
+🎯 Active Projects
+📌 Saved Editors
+Footer:
+“Sign Out” button (red, ghost variant)
+Admin View:
+Yellow info card with contact number and real details visible only for admin.
+🎬 EDITOR PROFILE (Instagram-inspired)
+Header:
+“{firstName} 🎬 [Editor]”
+Logout + menu icon
+Profile Stats Section:
+Avatar, Projects, Rating, Completion %
+Name + Title + Bio
+Specialty tags (from profile data)
+Buttons: [Edit Profile], [Share Icon], [📊 View Stats], [🎥 Post Reels]
+Tabs (use icons):
+Portfolio (Grid icon)
+Liked (Star icon)
+Mentions (Award icon)
+Portfolio Tab:
+3-column grid of video thumbnails from Firebase Storage
+Hover → Delete button (for owner only)
+Empty state: “Upload your portfolio”
+Liked Tab:
+Placeholder for liked reels (thumbnail + like count)
+Mentions Tab:
+Split layout: Mentions (70%) + Top Likes (30%)
+Floating Action Button (FAB):
+Bottom-right corner → purple gradient circle with [+]
+Opens UploadReelModal
+⚙️ Modals & Dialogs
+EditProfileModal
+Form fields: name, bio, specialty tags, contact number (for admin)
+On submit → update Firestore profile data
+Auto refresh UI on success
+UploadReelModal
+Upload MP4/MOV (max 60s)
+Video preview + duration check
+Caption input (max 500 chars)
+Progress bar during upload
+On success → push reel data to Firestore → reload grid
+Logout Confirmation Dialog
+AlertDialog with “Cancel” / “Logout” options
+On confirm → signOut() → redirect to /
+🎨 Styling Guidelines
+Dark theme background: bg-[#1a1a1a]
+Purple accent: bg-purple-600, hover:bg-purple-700
+Rounded corners: rounded-lg
+Smooth hover transitions and shadows
+Maintain responsive design using Tailwind’s grid & flex utilities
+🔧 Implementation Requirements
+Wrap page in <AuthenticatedLayout> to protect route.
+Use Suspense with loading skeletons for performance.
+Modularize components:
+/components/EditProfileModal.tsx
+/components/UploadReelModal.tsx
+/components/ProfileTabs.tsx
+Store videos under /storage/reels/{uid}/filename.mp4
+Use lucide-react icons for grid/star/award/menu/logout/share.
+Add metadata title: EditRaw | Profile
+🧱 Deliverables
+client/src/pages/profile.tsx (fully functional)
+EditProfileModal.tsx
+UploadReelModal.tsx
+ProfileTabs.tsx
+Working Firestore read/write logic
+Optimized real-time reel loading
+Role-based dynamic UI
+Clean responsive TailwindCSS styling
+Make sure the final version:
+Doesn’t break routing
+Works for both client and editor
+Authenticates via Firebase
+Updates Firestore on edits
+Loads profile fast (no infinite loading)
+Looks visually close to Instagram for editors, WhatsApp for clients
